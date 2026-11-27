@@ -17,13 +17,9 @@ class Item:
         self.icon = None # Icone pour l'affichage HUD
 
         # Chargement et redimensionnement du sprite
-        try:
-            raw_img = pygame.image.load(str(image_path)).convert_alpha()
-            self.image = pygame.transform.scale(raw_img, (size, size))
-        except Exception as e:
-            # Pour le debug (A RETIRER). On part du principe que tous les sprites sont présents
-            print(f"Erreur sur le chargement du sprite de la classe {self.__class__.__name__}: {e}")
-            self.image = pygame.Surface((size, size))
+        raw_img = pygame.image.load(str(image_path)).convert_alpha()
+        self.image = pygame.transform.scale(raw_img, (size, size))
+        
 
         # Création et centrage du rectangle en une seule ligne
         self.rect = self.image.get_rect(center=(int(x), int(y)))
@@ -351,9 +347,13 @@ class BoostPad(Item):
     """
     Gestion Boost Pad
     """
-    def __init__(self, x: float = 0, y: float = 0, track_size: int = 64):
+    def __init__(self, x: float = 0, y: float = 0, angle: float = 0, track_size: int = 64):
         super().__init__(x, y, size=track_size, image_path=c.SPRITE_BOOST_PAD)
         self.name = "Boost_pad"
+        # On tourne le sprite si besoin 
+        if angle != 0:
+            self.image = pygame.transform.rotate(self.image, angle)
+
 
     def collision(self, player=None, audio_controller = None):
         """
