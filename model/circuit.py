@@ -3,7 +3,7 @@ from constants import TILE_SIZE
 import json 
 import os
 from tools.track_converter import convert_track
-from model.item import ItemBox, BoostPad
+from model.item import ItemBox, BoostPad, OilSpill
 from model.checkpoint import Checkpoint
 
 
@@ -15,7 +15,6 @@ class Circuit:
 
         # Lecture du fichier JSON
         with open(json_path, "r", encoding="utf-8") as f:
-            print(f"Test : {f}")
             config = json.load(f)
 
         self.track_id = config.get("track_id")
@@ -53,7 +52,7 @@ class Circuit:
 
     def load_items(self, config):
         """Chargement des items indiqués pour chaque circuit dans le JSON"""
-        class_to_key = {ItemBox: "item_boxes", BoostPad: "boost_pads"}
+        class_to_key = {ItemBox: "item_boxes", BoostPad: "boost_pads",OilSpill: "oil_spills"}
         liste_items = []
         for cls, json_key in class_to_key.items():
             for data in config.get(json_key, []):

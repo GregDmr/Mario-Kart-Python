@@ -364,3 +364,21 @@ class BoostPad(Item):
 
         # Application du boost sur le kart
         player.car.boost()
+
+class OilSpill(Item):
+    """
+    Gestion flaque d'huile
+    """
+    def __init__(self, x: float = 0, y: float = 0, track_size: int = 48):
+        super().__init__(x, y, size=track_size, image_path=c.SPRITE_OIL_SPILL)
+        self.name = "Oil_spill"
+
+    def collision(self, player=None, audio_controller=None):
+        """
+        Gestion collision flaque avec kart
+        """
+        if audio_controller:
+            audio_controller.play_sound("drive_oil")
+
+        # Application de l'effet sur le kart (optimisation :  vérifier si le joueur à une étoile pour que la flaque n'ait aucun effet)
+        player.car.slide()
