@@ -346,3 +346,21 @@ class Bobomb(Item):
             
         # On renvoie l'instance au GameModel
         return Bobomb(x=drop_x, y=drop_y)
+
+class BoostPad(Item):
+    """
+    Gestion Boost Pad
+    """
+    def __init__(self, x: float = 0, y: float = 0, track_size: int = 64):
+        super().__init__(x, y, size=track_size, image_path=c.SPRITE_BOOST_PAD)
+        self.name = "Boost_pad"
+
+    def collision(self, player=None, audio_controller = None):
+        """
+        Gestion collision boost pad et kart uniquement
+        """
+        if audio_controller:
+            audio_controller.play_sound("kart_boost")
+
+        # Application du boost sur le kart
+        player.car.boost()

@@ -56,7 +56,7 @@ class GameModel:
     def restart_race(self):
         """Relance la course sur le circuit déjà chargé, sans le reconvertir"""
         self.spawn_players()
-        self.items = list(self.circuit.item_boxes)
+        self.items = list(self.circuit.items)
         for item in self.items:
             item.is_active = True
         self.change_state(GameState.RACING)
@@ -72,7 +72,7 @@ class GameModel:
         self.circuit_texture_render = scale(self.circuit_texture_render, (WINDOW_WIDTH, WINDOW_HEIGHT))
 
         # Récupération des cubes d'items chargés par le circuit
-        self.items = self.circuit.item_boxes
+        self.items = self.circuit.items
 
         # Instanciation karts et joueurs
         self.spawn_players()
