@@ -175,6 +175,10 @@ class GameView:
         if model.circuit is None:
             return
 
+        # Affichage des items sur la piste (avant le kart pour qu'ils soient en dessous de celui ci)
+        for item in model.items:
+            item.draw(self.screen)
+
         #affichage des tire marks, avant la voiture pour qu'elles soient dessous
         for player in model.players:
             for tire_mark in player.car.tire_mark_list:
@@ -184,15 +188,13 @@ class GameView:
                 self.screen.blit(sprite, rect)
                 if model.state == GameState.RACING:
                     tire_mark.lifespan_decount()
+
+        # Affichage des karts
         for player in model.players:
             surf, rect = player.car.get_rotated_sprite()
             self.screen.blit(surf, rect)
             surf_texte = player.car.debug_variables(self.font)
             self.screen.blit(surf_texte, (10, 10 + 30 * player.index)) #une ligne par joueur
-
-        # Affichage des items sur la piste (cubes, bananes, etc)
-        for item in model.items:
-            item.draw(self.screen)
 
         # Affichage des coordonnées de la souris en temps réel (Debug)
         mx, my = pygame.mouse.get_pos()
