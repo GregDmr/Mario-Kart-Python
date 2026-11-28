@@ -6,7 +6,7 @@ from model.road_tile import RoadTile
 from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMenu, texture_path
 from pygame.image import load
 from pygame.transform import scale
-from model.item import ItemBox
+from model.item import Bobomb
 
 class GameModel:
     """ Représentation du modèle global du jeu """
@@ -116,6 +116,10 @@ class GameModel:
         for item in self.items:
             # Mise à jour des items (décrémentations des cooldowns + gestion spécifique)
             item.update()
+
+            # Explosion de la bombe si timer écoulée (ici pour générer le bruit de l'explosion)
+            if isinstance(item, Bobomb) and item.is_armed and item.timer == 0.0:
+                item.explosion(audio_controller)
 
             # Collision uniquement si l'objet est actif et qu'il touche la voiture
             for player in self.players:

@@ -323,31 +323,46 @@ class Bobomb(Item):
         self.name = "Bobomb"
         # Redimensionnement de l'icone pour le HUD
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
-        
+
+        # Timer avant détonation
+        self.cooldown_delay = 3.0
+        self.is_armed = False
+
     def collision(self, player, audio_controller=None):
+        # Explosion de la bombe
+        self.explosion(audio_controller)
         # Activation de l'effet sur la voiture du joueur
         player.car.big_hit()
-            
-        # Bruitage du choc
+
+    def explosion(self,audio_controller=None):
+        # Bruit explosion
         if audio_controller:
-            audio_controller.play_sound("explosion_bomb")  
-            
+            audio_controller.play_sound("explosion_bomb2")
+
         # Désactivation de l'item
         self.to_remove = True
+
+        # AMELIORATION : SPRITE EXPLOSION
         
+    
     def use(self, player, audio_controller=None):
         """ Ajouter timer pour explosion"""
         if audio_controller:
-            audio_controller.play_sound("drop_fake_itembox")
+            audio_controller.play_sound("drop_bomb")
             
         # Calcul des coordonnées ou on va drop la bombe
-        dist = 40
+        dist = 80
         angle_rad = math.radians(player.car.angle)
         drop_x = player.car.x - dist * math.sin(angle_rad)
         drop_y = player.car.y - dist * math.cos(angle_rad)
             
-        # On renvoie l'instance au GameModel
-        return Bobomb(x=drop_x, y=drop_y)
+        # Instanciation bombe
+        bomb = Bobomb(x=drop_x, y=drop_y)
+        # Armement bombe + timer
+        bomb.is_armed = True
+        bomb.timer = bomb.cooldown_delay  
+
+        return bomb
 
 class BoostPad(Item):
     """

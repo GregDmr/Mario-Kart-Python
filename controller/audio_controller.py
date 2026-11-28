@@ -25,7 +25,7 @@ class AudioController :
             sound_name = os.path.splitext(filename)[0]
             file_path = os.path.join(folder_path, filename)
             sound = pygame.mixer.Sound(file_path)
-            sound.set_volume(0.8) # Réglage du volume des sons
+            sound.set_volume(1) # Réglage du volume des sons
             self.sounds[sound_name] = sound
 
     def play_sound(self, sound_name: str) -> None:
