@@ -332,9 +332,9 @@ class Car:
         return rotated, rect
 
     def debug_variables(self,font) -> pygame.Surface:
-        #FOR DEBUGGING TO REMOVE LATER ON
-        surf_text = font.render(f"vx: {self.vx:.2f}  vy: {self.vy:.2f}  angle: {self.angle:.1f}  desired_torque: {self.desired_torque:.2f}  steering: {self.steering_angle:.3f}", True, (255, 255, 255))
-        return surf_text    
+        if c.DEBUG:
+            surf_text = font.render(f"vx: {self.vx:.2f}  vy: {self.vy:.2f}  angle: {self.angle:.1f}  desired_torque: {self.desired_torque:.2f}  steering: {self.steering_angle:.3f}", True, (255, 255, 255))
+            return surf_text    
 
     def render_tire_mark(self,tire_mark):
         self.tire_mark_list.append(tire_mark)

@@ -50,8 +50,9 @@ class Item:
         # On dessine uniquement les items actifs
         if self.is_active:
             surface.blit(self.image, self.rect.topleft)
-            # Affichage hitbox poru debug
-            pygame.draw.rect(surface, (255, 0, 0), self.rect, 1)
+            if c.DEBUG:
+                # Affichage hitbox pour debug
+                pygame.draw.rect(surface, (255, 0, 0), self.rect, 1)
 
     def use(self, player, audio_controller=None, game_model=None):
         """
@@ -114,7 +115,7 @@ class ItemBox(Item):
         if player.item is None:
             available_items = [Mushroom, Fake_ItemBox, Banana, GreenShell, BlueShell, Star, Bobomb]
             # Choix équiprobable entre les items de la liste 
-            item_class = Bobomb #random.choice(available_items)
+            item_class = random.choice(available_items)
             # Attribution de l'item au joueur
             player.item = item_class()
 
@@ -416,7 +417,7 @@ class Bobomb(Item):
 
     def update(self):
         super().update()
-        
+
         # Injection d'une petite accélération aléatoire
         ax = random.gauss(0, 0.2)
         ay = random.gauss(0, 0.2)
@@ -475,9 +476,9 @@ class Bobomb(Item):
             
         # On blit le sprite avec ses coordonnées centrées
         surface.blit(self.image, image_rect.topleft)
-            
-        # Hitbox pour debug
-        pygame.draw.rect(surface, (255, 0, 0), self.rect, 1)
+
+        if c.DEBUG:
+            pygame.draw.rect(surface, (255, 0, 0), self.rect, 1) # Hitbox pour debug
 
 class BoostPad(Item):
     """

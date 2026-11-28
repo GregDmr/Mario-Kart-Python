@@ -4,7 +4,7 @@ import pygame
 from constants import (
     WINDOW_WIDTH, WINDOW_HEIGHT, TILE_SIZE,
     COLOR_BG, COLOR_TEXT, COLOR_ACCENT, COLOR_PANEL, COLOR_PANEL_BORDER, COLOR_HINT, COLOR_HUD, STAT_MAX,
-    GameState
+    GameState, DEBUG
 )
 from model.game_model import GameModel
 from model.menu import Menu
@@ -194,12 +194,13 @@ class GameView:
             surf, rect = player.car.get_rotated_sprite()
             self.screen.blit(surf, rect)
             surf_texte = player.car.debug_variables(self.font)
-            self.screen.blit(surf_texte, (10, 10 + 30 * player.index)) #une ligne par joueur
-
-        # Affichage des coordonnées de la souris en temps réel (Debug)
-        mx, my = pygame.mouse.get_pos()
-        mouse_surf = self.font.render(f"Souris: ({mx}, {my})", True, (255, 255, 0))
-        self.screen.blit(mouse_surf, (WINDOW_WIDTH - 200, 10))
+            if DEBUG:
+                self.screen.blit(surf_texte, (10, 10 + 30 * player.index)) #une ligne par joueur
+        if DEBUG:
+            # Affichage des coordonnées de la souris en temps réel pour le débug
+            mx, my = pygame.mouse.get_pos()
+            mouse_surf = self.font.render(f"Souris: ({mx}, {my})", True, (255, 255, 0))
+            self.screen.blit(mouse_surf, (WINDOW_WIDTH - 200, 10))
 
         # Affichage interface des objets
         self._draw_items_hud(model.players)
