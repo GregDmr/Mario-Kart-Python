@@ -114,7 +114,7 @@ class ItemBox(Item):
         if player.item is None:
             available_items = [Mushroom, Fake_ItemBox, Banana, GreenShell, BlueShell, Star, Bobomb]
             # Choix équiprobable entre les items de la liste 
-            item_class = random.choice(available_items)
+            item_class = Bobomb #random.choice(available_items)
             # Attribution de l'item au joueur
             player.item = item_class()
 
@@ -393,12 +393,44 @@ class Bobomb(Item):
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
         super().__init__(x, y, size=track_size, image_path=c.SPRITE_BOBOMB)
         self.name = "Bobomb"
-        # Redimensionnement de l'icone pour le HUD
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
 
-        # Timer avant détonation
-        self.cooldown_delay = 3.0
+        # Agrandissement de la hitbox (32x32 -> 62x62)
+        self.hitbox_padding = 30
+        self.rect = self.rect.inflate(self.hitbox_padding, self.hitbox_padding)
+        self.rect.center = (int(x), int(y))
+
+        # Compte à rebours avant explosion et booléen pour armer la bombe
+        self.cooldown_delay = 7.0
         self.is_armed = False
+
+        self.x = float(x)
+        self.y = float(y)
+        
+        # Vecteur vitesse qui conserve l'impulsion (va rendre le déplacement plus naturel)
+        self.vx = 0.0
+        self.vy = 0.0
+
+        # Friction de la bombe pour empecher que sa vitesse explose à cause des accélération succesives
+        self.friction = 0.95
+
+    def update(self):
+        super().update()
+        
+        # Injection d'une petite accélération aléatoire
+        ax = random.gauss(0, 0.2)
+        ay = random.gauss(0, 0.2)
+
+        # Maj vitesse avec inertie
+        self.vx = (self.vx + ax) * self.friction
+        self.vy = (self.vy + ay) * self.friction
+
+        # Maj position
+        self.x += self.vx
+        self.y += self.vy
+
+        # On recalcule la hitbox pygame
+        self.rect.center = (int(self.x), int(self.y))
 
     def collision(self, player, audio_controller=None):
         # Explosion de la bombe
@@ -435,6 +467,17 @@ class Bobomb(Item):
         bomb.timer = bomb.cooldown_delay  
 
         return bomb
+
+    def draw(self, surface: pygame.Surface) -> None:
+        """Surcharge de draw pour centrer le sprite visuel dans la grande hitbox"""
+        # On crée un Rect temporaire de la taille exacte du sprite et on le centre sur le centre de la grande hitbox (56x56)
+        image_rect = self.image.get_rect(center=self.rect.center)
+            
+        # On blit le sprite avec ses coordonnées centrées
+        surface.blit(self.image, image_rect.topleft)
+            
+        # Hitbox pour debug
+        pygame.draw.rect(surface, (255, 0, 0), self.rect, 1)
 
 class BoostPad(Item):
     """
