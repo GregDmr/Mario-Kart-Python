@@ -103,17 +103,18 @@ class GameModel:
         # Sécurité si le jeu n'est pas en cours de course ou si aucun circuit n'est chargé
         if self.state != GameState.RACING or self.circuit is None:
             return
+
         # Mise à jour de la position de la voiture et de ses propriétés internes
         for player in self.players:
             player.car.update_position()
             player.update_progress(self.circuit)
             if player.laps >= self.circuit.laps:
-                self.finish_race(player)
+                self.finish_race(player, audio_controller)
                 return
 
         # Gestion des objets (réapparition + collisions + objets drop au sol)
         for item in self.items:
-            # Vérifie si le délai de 3 secondes est écoulé pour faire réapparaître l'objet
+            # Mise à jour des items (décrémentations des cooldowns + gestion spécifique)
             item.update()
 
             # Collision uniquement si l'objet est actif et qu'il touche la voiture
@@ -124,10 +125,12 @@ class GameModel:
         # Nettoyage de la liste d'items suivant le booléen to_remove
         self.items = [item for item in self.items if not item.to_remove]
 
-    def finish_race(self, winner: Player) -> None:
+    def finish_race(self, winner: Player, audio_controller=None) -> None:
         """Termine la course et affiche l'écran de fin avec le nom du vainqueur"""
         self.menus[GameState.RESULTS].title = f"{winner.name} gagne !"
         self.change_state(GameState.RESULTS)
+        if audio_controller:
+            audio_controller.play_sound("finish_race")
 
     def respawn(self, player_index: int) -> None:
         """Replace la voiture du joueur au dernier point de passage qu'il a franchi"""

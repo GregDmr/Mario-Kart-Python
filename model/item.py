@@ -24,6 +24,11 @@ class Item:
         # Création et centrage du rectangle en une seule ligne
         self.rect = self.image.get_rect(center=(int(x), int(y)))
 
+        # Timer item qui sera décrémenté jusqu'à 0
+        self.timer = 0
+        # Durée initiale de rechargement (A changer dans chaque item)
+        self.cooldown_delay = 0
+
     def collision(self, player, audio_controller=None) -> None:
         """ 
         Fonction de gestion des collisions.
@@ -32,11 +37,14 @@ class Item:
         raise NotImplementedError(f"La méthode collision doit être implémentée dans {self.__class__.__name__}")
 
     def update(self) -> None:
-        """ 
-        Fonction de gestion des booléens.
-        A surcharger dans les sous classes.
         """
-        pass
+        Décrémentation du timer
+        """
+        if self.timer > 0:
+            dt = 1.0 / c.FPS  # Temps écoulé par frame 
+            self.timer -= dt
+            if self.timer < 0:
+                self.timer = 0.0
 
     def draw(self, surface: pygame.Surface) -> None:
         # On dessine uniquement les items actifs
@@ -53,10 +61,19 @@ class ItemBox(Item):
     def __init__(self, x: float, y: float, size: int = 32):
         # Initialisation et positionnement via la classe mère Item
         super().__init__(x, y, size, image_path=c.SPRITE_ITEMBOX)
-        
-        self.respawn_delay: int = 5000  # Temps avant réapparition (en ms)
-        self.respawn_time: int = 0      # Timestamp de la prochaine réapparition
 
+        # Durée avant réapparition du cube
+        self.respawn_delay = 1.0 
+
+    def update(self):
+        """ Décrémentation du timer et réactivation du is_Active du cube"""
+        # Utilisation de la fonction update de la classe mère pour la mise à jour du timer
+        super().update()
+        # Réactivation du cube si le timer est écoulé et cube inactif
+        if not self.is_active and self.timer == 0.0:
+            self.is_active = True
+
+        
     def collision(self, player=None, audio_controller=None) -> None:
         """
         Gestion collision entre itembox et kart uniquement (A FAIRE : rajouter collision avec greenshell par exemple pour faire disparaitre le cube)
@@ -82,7 +99,7 @@ class ItemBox(Item):
         self.is_active = False
         
         # Démarrage chrono pour la réapparition
-        self.respawn_time = pygame.time.get_ticks() + self.respawn_delay
+        self.timer = self.respawn_delay
 
     def give_random_item(self, player):
         """ Gestion du don d'objet au joueur"""
@@ -93,15 +110,6 @@ class ItemBox(Item):
             item_class = random.choice(available_items)
             # Attribution de l'item au joueur
             player.item = item_class()
-
-    def update(self) -> None:
-        """
-        Vérifie si le temps d'attente est écoulé pour faire réapparaître le cube.
-        """
-        if not self.is_active:
-            current_time = pygame.time.get_ticks()
-            if current_time >= self.respawn_time:
-                self.is_active = True
 
 class Mushroom(Item):
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
@@ -154,8 +162,6 @@ class Fake_ItemBox(Item):
         
         # On renvoie l'instance au GameModel
         return Fake_ItemBox(x=drop_x, y=drop_y)
-
-
 
 class Banana(Item):
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
@@ -354,16 +360,24 @@ class BoostPad(Item):
         if angle != 0:
             self.image = pygame.transform.rotate(self.image, angle)
 
+        self.cooldown_delay = 5.0  # Durée d'attente entre deux activations de la collision
 
     def collision(self, player=None, audio_controller = None):
         """
         Gestion collision boost pad et kart uniquement
         """
+        # Si l'item en cooldown, on l'ignore
+        if self.timer > 0:
+            return
+        
         if audio_controller:
             audio_controller.play_sound("kart_boost")
 
         # Application du boost sur le kart
         player.car.boost()
+
+        # On démarre le timer
+        self.timer = self.cooldown_delay
 
 class OilSpill(Item):
     """
@@ -372,13 +386,21 @@ class OilSpill(Item):
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 48):
         super().__init__(x, y, size=track_size, image_path=c.SPRITE_OIL_SPILL)
         self.name = "Oil_spill"
-
+        self.cooldown_delay = 8.0  # Durée d'attente entre deux activations de la collision
+    
     def collision(self, player=None, audio_controller=None):
         """
         Gestion collision flaque avec kart
         """
+        # Si l'item en cooldown, on l'ignore
+        if self.timer > 0:
+            return
+        
         if audio_controller:
             audio_controller.play_sound("drive_oil")
 
         # Application de l'effet sur le kart (optimisation :  vérifier si le joueur à une étoile pour que la flaque n'ait aucun effet)
         player.car.slide()
+
+        # On démarre le timer
+        self.timer = self.cooldown_delay
