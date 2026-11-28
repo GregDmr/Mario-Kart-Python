@@ -18,12 +18,12 @@ class Player:
         self.laps = 0  #tours terminés
         self.respawn_point = (car.x, car.y, car.angle)  #dernier point franchi (x, y, angle), le départ au début
 
-    def use_item(self, audio_controller=None):
+    def use_item(self, game_model=None, audio_controller=None):
         """ Utilisation de l'objet du joueur """
         # Vérification si le joueur a un objet
         if self.item is not None:
             # Utilisation de la méthode use de l'item du joueur
-            drop_item = self.item.use(self, audio_controller)
+            drop_item = self.item.use(self, audio_controller, game_model)
             # On vide l'inventaire du joueur
             self.item = None
             # On retourne l'objet drop pour le game_model

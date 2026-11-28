@@ -147,6 +147,15 @@ class GameModel:
             return
 
         # On récupère l'item utilisé par le jour pour savoir si on doit le déposer sur la piste
-        drop_item = player.use_item(audio_controller)
-        if drop_item is not None:
+        drop_item = player.use_item(game_model=self, audio_controller=audio_controller)
+        if drop_item:
             self.items.append(drop_item)
+
+    def get_target_for_blueshell(self, launcher_player):
+        """
+        Retourne le joueur qui doit être ciblé par la carapace bleue (lautre joueur car uniquement deux joueurs)
+        """
+        for player in self.players:
+            if player != launcher_player:
+                return player
+        return None
