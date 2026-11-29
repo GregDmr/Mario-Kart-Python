@@ -1,7 +1,7 @@
 import os
 import json
 from abc import ABC, abstractmethod
-from constants import GameState, PATH_TRACKS, CAR_NAMES, SELECTABLE_CARS, CAR_SPRITE, CAR_ICONS_DIRECTORY, CAR_STATS
+from constants import GameState, PATH_TRACKS, CHARACTER_NAMES, SELECTABLE_CARS, CAR_SPRITE, CAR_ICONS_DIRECTORY, CAR_STATS
 
 
 
@@ -107,7 +107,7 @@ class CarMenu(Menu):
     """Choix du personnage de chaque joueur, l'un après l'autre"""
 
     def __init__(self, game_model):
-        super().__init__(game_model, [CAR_NAMES[car] for car in SELECTABLE_CARS])
+        super().__init__(game_model, [CHARACTER_NAMES[car] for car in SELECTABLE_CARS])
         self.set_player(0)
 
     def set_player(self, player: int):

@@ -137,6 +137,7 @@ class Mushroom(Item):
         # Son
         if audio_controller:
             audio_controller.play_sound("kart_boost")
+            audio_controller.play_sound(f"{player.character_name}_boost")
 
         player.car.boost()
 
@@ -154,6 +155,7 @@ class Fake_ItemBox(Item):
         # Bruitage du choc
         if audio_controller:
             audio_controller.play_sound("collision_rock") # A MODIFIER
+            audio_controller.play_sound(f"{player.character_name}_damage")
 
         # Désactivation de l'item
         self.to_remove = True
@@ -161,6 +163,7 @@ class Fake_ItemBox(Item):
     def use(self, player, audio_controller=None, game_model=None): 
         if audio_controller:
             audio_controller.play_sound("drop_fake_itembox")
+            audio_controller.play_sound(f"{player.character_name}_use_item")
 
         # Calcul des coordonnées ou on va drop le fake itembox
         dist = 40 # A ajuster plus tard suivant la taille de la voiture
@@ -185,6 +188,7 @@ class Banana(Item):
         # Bruitage du choc
         if audio_controller:
             audio_controller.play_sound("collision_rock") # A MODIFIER
+            audio_controller.play_sound(f"{player.character_name}_damage")
         
         # Désactivation de l'item
         self.to_remove = True
@@ -192,6 +196,7 @@ class Banana(Item):
     def use(self, player, audio_controller=None, game_model=None):
         if audio_controller:
             audio_controller.play_sound("drop_banana")
+            audio_controller.play_sound(f"{player.character_name}_use_item")
 
         # Calcul des coordonnées ou on va drop la banane
         dist = 40
@@ -240,7 +245,9 @@ class GreenShell(Item):
         player.car.big_hit()
                 
         if audio_controller:
-            audio_controller.play_sound("collision_rock")
+            audio_controller.play_sound("collision_rock") # A MODIFIER
+            audio_controller.play_sound(f"{player.character_name}_damage")
+
                 
         self.is_active = False
         self.to_remove = True
@@ -268,7 +275,8 @@ class GreenShell(Item):
 
     def use(self, player, audio_controller=None, game_model=None):
         if audio_controller:
-            audio_controller.play_sound("drop_greenshell") # Effet sonore A MODIFIER
+            audio_controller.play_sound("drop_greenshell")
+            audio_controller.play_sound(f"{player.character_name}_use_item")
 
         shell = GreenShell()
         # Configuration tir
@@ -357,7 +365,8 @@ class BlueShell(Item):
         player.car.big_hit()
 
         if audio_controller:
-            audio_controller.play_sound("explosion_nuke")  
+            audio_controller.play_sound("explosion_nuke")
+            audio_controller.play_sound(f"{player.character_name}_damage")  
 
         self.to_remove = True
 
@@ -365,6 +374,7 @@ class BlueShell(Item):
         """Déclenche le tir depuis le menu d'items"""
         if audio_controller:
             audio_controller.play_sound("drop_blueshell")
+            audio_controller.play_sound(f"{player.character_name}_use_item")
 
         # Détermination du joueur cible à l'aide d'une méthode implémenté dans game_model qui a accès au joueur
         target_player = game_model.get_target_for_blueshell(player)
@@ -435,14 +445,17 @@ class Bobomb(Item):
 
     def collision(self, player, audio_controller=None):
         # Explosion de la bombe
-        self.explosion(audio_controller)
+        self.explosion(audio_controller, player)
         # Activation de l'effet sur la voiture du joueur
         player.car.big_hit()
 
-    def explosion(self,audio_controller=None):
+    def explosion(self,audio_controller=None, player=None):
         # Bruit explosion
         if audio_controller:
             audio_controller.play_sound("explosion_bomb2")
+            # Si player a été passé en paramètre, cela signifie que la bombe a été déclenché à la suite d'une collision
+            if player:
+                audio_controller.play_sound(f"{player.character_name}_damage")
 
         # Désactivation de l'item
         self.to_remove = True
@@ -454,6 +467,7 @@ class Bobomb(Item):
         """ Armement bombe """
         if audio_controller:
             audio_controller.play_sound("drop_bomb")
+            audio_controller.play_sound(f"{player.character_name}_use_item")
             
         # Calcul des coordonnées ou on va drop la bombe
         dist = 80
@@ -503,6 +517,7 @@ class BoostPad(Item):
         
         if audio_controller:
             audio_controller.play_sound("kart_boost")
+            audio_controller.play_sound(f"{player.character_name}_boost")
 
         # Application du boost sur le kart
         player.car.boost()
@@ -529,6 +544,7 @@ class OilSpill(Item):
         
         if audio_controller:
             audio_controller.play_sound("drive_oil")
+            audio_controller.play_sound(f"{player.character_name}_damage")
 
         # Application de l'effet sur le kart (optimisation :  vérifier si le joueur à une étoile pour que la flaque n'ait aucun effet)
         player.car.slide()

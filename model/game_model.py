@@ -1,4 +1,4 @@
-from constants import GameState, GRID_ROWS, GRID_COLS,WINDOW_HEIGHT,WINDOW_WIDTH, DEFAULT_KEYBINDS
+from constants import GameState, GRID_ROWS, GRID_COLS,WINDOW_HEIGHT,WINDOW_WIDTH, DEFAULT_KEYBINDS, CHARACTER_NAMES
 from model.car import Car
 from model.player import Player
 from model.circuit import Circuit
@@ -89,10 +89,13 @@ class GameModel:
             x = spawn["x"]
             y = spawn["y"]
             angle = spawn.get("angle", 90)
+            selected_car_index = self.chosen_cars[index]
 
             # Instanciation de la voiture et du joueur associés
-            car = Car(self.circuit, x, y, self.chosen_cars[index], angle)
-            player = Player(index, car)
+            car = Car(self.circuit, x, y, selected_car_index, angle)
+            # Récupération du nom du perso du joueur
+            char_name = CHARACTER_NAMES[selected_car_index]
+            player = Player(index, car, char_name)
 
             self.cars.append(car)
             self.players.append(player)
