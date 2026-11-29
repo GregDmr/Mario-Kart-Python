@@ -450,8 +450,10 @@ class Car:
         self.special_flag = True
 
     def special_effect(self):
-        """ Effet spécial pour l'étoile, un peu plus rapide et peut être rendre la voiture plsu maniable"""
-        self.timer_special = 240
+        """ Effet spécial pour l'étoile, un peu plus rapide et peut être rendre la voiture plsu maniable
+            Adaptation du temps pour être calé sur la musique
+        """
+        self.timer_special = 180
 
     def special_control(self, input_dico):
         """ Pendant l'étoile : la vitesse varie linéairement vers +/-22 m/s, la direction se contrôle avec omegad """
