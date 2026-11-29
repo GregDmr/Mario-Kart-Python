@@ -24,6 +24,7 @@ class Car:
         self.car_width = c.CAR_WIDTH[chosen_car]
         self.wheel_length = c.WHEEL_LENGTH[chosen_car]
         self.wheel_width = c.WHEEL_WIDTH[chosen_car]
+        self.wheel_draw_offset = c.WHEEL_DRAW_OFFSET[chosen_car]
         self.steering_velocity = c.STEERING_VELOCITY[chosen_car]
         self.steering_range = c.STEERING_RANGE[chosen_car]
         self.max_torque = c.MAX_ENGINE_TORQUE[chosen_car]
@@ -310,7 +311,7 @@ class Car:
     def wheel_position(self, side, end) -> tuple[int, int]:
         """Centre d'une roue sur le sprite, voiture non tournée. side : -1 / 1 (un côté / l'autre), end : 1 avant, -1 arrière"""
         x = self.sprite_pad + self.car_width*ppm/2 + side * self.wheeltrack/2 * ppm
-        y = self.sprite_pad + self.car_height*ppm/2 + end * self.wheelbase/2 * ppm
+        y = self.sprite_pad + self.car_height*ppm/2 + (self.wheel_draw_offset + end * self.wheelbase/2) * ppm #décalage visuel seulement, les pneus physiques ne bougent pas
         return round(x), round(y)
 
     def get_rotated_sprite(self) -> tuple[pygame.Surface, pygame.Rect]:
@@ -405,7 +406,7 @@ class Car:
         self.vx = 0
         self.vy = 0
         
-        self.omegad = self.sens_rot[0]*2*math.pi /(stun_duration/60)
+        self.omegad = self.sens_rot[0]*1.8*math.pi /(stun_duration/c.FPS)
         self.timer_big_hit -=1
       
     def slide(self):

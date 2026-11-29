@@ -57,40 +57,44 @@ COLOR_PANEL_BORDER = (60, 60, 100)
 COLOR_HINT = (150, 150, 170)
 COLOR_HUD = (255, 0, 0)
 
-#Charactéristiques des voitures : [voiture test jaune, DK, WL, YO]
+#Charactéristiques des voitures : [voiture test jaune, DK, WL, YO, RK, PE, BW]
 #voiture test = petite sportive, karts = karts haut de gamme (rapport poids/puissance élevé, CG bas, empattement court)
-RWD = [1,1,1,1] #bool, true si propulsion, false si traction
-STEERING_VELOCITY = [0.1,0.12,0.14,0.16] #Vitesse de rotation du volant, valeur sans unité
-STEERING_RANGE = [0.6,0.5,0.5,0.5] #angle max de rotation des roues , RADIAN
+RWD = [1,1,1,1,1,0,1] #bool, true si propulsion, false si traction
+STEERING_VELOCITY = [0.1,0.12,0.14,0.16,0.13,0.15,0.11] #Vitesse de rotation du volant, valeur sans unité
+STEERING_RANGE = [0.6,0.5,0.5,0.5,0.5,0.5,0.5] #angle max de rotation des roues , RADIAN
 STEERING_SPEED_REF = 12 #vitesse (m/s) à laquelle le braquage est divisé par 2
-WHEEL_BASE = [2.8,1.0,1.0,1.0] #entraxe des roues longitudinal, METRE
-WHEEL_TRACK = [1.65,1.15,1.15,1.15] #entraxe des roues latéral, METRE
-MAX_ENGINE_TORQUE = [250,125,117,106] #couple max du moteur , N * m
-MAX_BRAKING_TORQUE = [950,275,255,230]
+WHEEL_BASE = [2.8,1.0,1.0,1.0,1.0,0.95,1.0] #entraxe des roues longitudinal, METRE
+WHEEL_TRACK = [1.65,1.15,1.15,1.15,1.3,1.3,1.4] #entraxe des roues latéral, METRE
+WHEEL_DRAW_OFFSET = [0,0.28,0.22,0.3,0.3,0.3,0.28] #m, décalage vers l'avant des roues dessinées sur le sprite, purement visuel
+MAX_ENGINE_TORQUE = [250,125,117,106,122,104,135] #couple max du moteur , N * m
+MAX_BRAKING_TORQUE = [950,275,255,230,268,229,297]
 BRAKE_BIAS_FRONT = 0.8 #part du freinage sur l'essieu avant (0.5 = répartition égale), élevé pour que l'arrière ne bloque pas en premier
-CENTER_GRAVITY_Z = [0.45,0.2,0.2,0.2] #hauteur du CG en m
-CENTER_GRAVITY_X = [0.05,-0.1,-0.1,-0.12] #position longitudinale du CG a partir du centre geométrique de la voiture (pos ou neg)
-MASS = [900,195,180,165]  #masse en kg (pilote compris pour les karts)
-CAR_WIDTH = [2,1.5,1.5,1.5] #m
-CAR_HEIGHT = [4.7,2,2,2]#m
-WHEEL_LENGTH = [0.65,0.38,0.38,0.38] #m, taille de la roue vue de dessus, dans le sens de roulage
-WHEEL_WIDTH = [0.25,0.25,0.25,0.25] #m
-TIRE_RADIUS = [0.3,0.15,0.15,0.15] #m, rayon de roulement (sert au glissement et au régime moteur)
-WHEEL_INERTIA = [1.2,0.3,0.3,0.3] #KG * m², inertie d'une roue en rotation
-FINAL_DRIVE = [4,2,2,2] #rapport de transmission moteur -> roues, proportionnel au rayon pour garder la même vitesse max et la même force aux roues
-CAR_IZZ = [1100,72,68,60] #KG * m²
-CAR_SPRITE = ["01_yellow_test.png", "02_DK.png", "03_WL.png", "04_YO.png"]
+CENTER_GRAVITY_Z = [0.45,0.2,0.2,0.2,0.2,0.19,0.22] #hauteur du CG en m
+CENTER_GRAVITY_X = [0.05,-0.1,-0.1,-0.12,-0.1,0.05,-0.12] #position longitudinale du CG a partir du centre geométrique de la voiture (pos ou neg), PE vers l'avant car traction
+MASS = [900,195,180,165,190,160,215]  #masse en kg (pilote compris pour les karts)
+CAR_WIDTH = [2,1.5,1.5,1.5,1.5,1.5,1.5] #m
+CAR_HEIGHT = [4.7,2,2.5,2,2,2,2]#m, sprites en 60x80 (WL en 60x100)
+WHEEL_LENGTH = [0.65,0.38,0.38,0.38,0.38,0.38,0.42] #m, taille de la roue vue de dessus, dans le sens de roulage
+WHEEL_WIDTH = [0.25,0.25,0.25,0.25,0.25,0.25,0.3] #m
+TIRE_RADIUS = [0.3,0.15,0.15,0.15,0.15,0.15,0.15] #m, rayon de roulement (sert au glissement et au régime moteur)
+WHEEL_INERTIA = [1.2,0.3,0.3,0.3,0.3,0.3,0.3] #KG * m², inertie d'une roue en rotation
+FINAL_DRIVE = [4,2,2,2,2,2,2] #rapport de transmission moteur -> roues, proportionnel au rayon pour garder la même vitesse max et la même force aux roues
+CAR_IZZ = [1100,72,68,60,72,60,84] #KG * m²
+CAR_SPRITE = ["01_yellow_test.png", "02_DK.png", "03_WL.png", "04_YO.png", "05_RK.png", "06_PE.png", "07_BW.png"]
 CAR_SPRITES_DIRECTORY = "assets/sprites/cars"
 CAR_ICONS_DIRECTORY = "assets/sprites/icons"  #icônes du choix des personnages, même nom de fichier que le sprite
-CAR_NAMES = ["Voiture test", "DK", "WL", "YO"]  #noms affichés dans le menu de choix
-CHARACTER_NAMES = ["Mii", "DK", "Waluigi", "Yoshi"] # A rajouter : "RK", "Peach"
-SELECTABLE_CARS = [1, 2, 3]  #indices des voitures proposées dans le menu
+CAR_NAMES = ["Voiture test", "DK", "WL", "YO", "RK", "PE", "BW"]
+CHARACTER_NAMES = ["Mii", "DK", "waluigi", "yoshi", "RK", "peach", "bowser"] #noms affichés dans le menu, et préfixe des sons (même casse que les fichiers)
+SELECTABLE_CARS = [1, 2, 3, 4, 5, 6]  #indices des voitures proposées dans le menu
 #statistiques sur 10 affichées dans le choix des personnages (provisoires, sans effet sur la physique)
 CAR_STATS = [
     {"Vitesse": 9, "Accélération": 6, "Poids": 10, "Maniabilité": 3},
     {"Vitesse": 8, "Accélération": 5, "Poids": 9, "Maniabilité": 4},
     {"Vitesse": 7, "Accélération": 7, "Poids": 7, "Maniabilité": 6},
     {"Vitesse": 6, "Accélération": 8, "Poids": 5, "Maniabilité": 8},
+    {"Vitesse": 8, "Accélération": 6, "Poids": 8, "Maniabilité": 5},
+    {"Vitesse": 6, "Accélération": 8, "Poids": 4, "Maniabilité": 8},
+    {"Vitesse": 9, "Accélération": 4, "Poids": 10, "Maniabilité": 3},
 ]
 STAT_MAX = 10
 
