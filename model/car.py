@@ -457,14 +457,14 @@ class Car:
         """ Pendant l'étoile : la vitesse varie linéairement vers +/-22 m/s, la direction se contrôle avec omegad """
         speed = self.vx
         speed_max = 22 #m/s
-        speed_step = 1 
+        speed_step = 0.4 
         turn_rate = 2.4 #rad/s
         if input_dico["accelerate"] and not input_dico["decelerate"]:
             if speed < speed_max:
                 speed = min(speed + speed_step, speed_max)
         elif input_dico["decelerate"] and not input_dico["accelerate"]:
             if speed > -speed_max:
-                speed = max(speed - speed_step, -speed_max)
+                speed = max(speed - 0.5*speed_step, -speed_max)
 
         self.vx = speed
         self.vy = 0
