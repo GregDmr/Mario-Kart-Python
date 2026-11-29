@@ -517,7 +517,7 @@ class OilSpill(Item):
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 48):
         super().__init__(x, y, size=track_size, image_path=c.SPRITE_OIL_SPILL)
         self.name = "Oil_spill"
-        self.cooldown_delay = 8.0  # Durée d'attente entre deux activations de la collision
+        self.cooldown_delay = 3.0  # Durée d'attente entre deux activations de la collision
     
     def collision(self, player=None, audio_controller=None):
         """
