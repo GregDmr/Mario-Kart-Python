@@ -83,6 +83,7 @@ CAR_SPRITE = ["01_yellow_test.png", "02_DK.png", "03_WL.png", "04_YO.png"]
 CAR_SPRITES_DIRECTORY = "assets/sprites/cars"
 CAR_ICONS_DIRECTORY = "assets/sprites/icons"  #icônes du choix des personnages, même nom de fichier que le sprite
 CAR_NAMES = ["Voiture test", "DK", "WL", "YO"]  #noms affichés dans le menu de choix
+CHARACTER_NAMES = ["Mii", "DK", "waluigi", "yoshi"]
 SELECTABLE_CARS = [1, 2, 3]  #indices des voitures proposées dans le menu
 #statistiques sur 10 affichées dans le choix des personnages (provisoires, sans effet sur la physique)
 CAR_STATS = [

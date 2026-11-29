@@ -8,10 +8,11 @@ if TYPE_CHECKING:
 class Player:
     """Joueur : son numéro, son nom, sa voiture et son objet."""
 
-    def __init__(self, index: int, car: Car):
+    def __init__(self, index: int, car: Car, character_name: str = ""):
         """Crée le joueur numéro index (0 ou 1) avec sa voiture"""
         self.index = index
         self.name = f"Joueur {index + 1}"
+        self.character_name = character_name
         self.car = car
         self.item = None #objet possédé
         self.next_checkpoint = 0  #indice du prochain point de passage à franchir
