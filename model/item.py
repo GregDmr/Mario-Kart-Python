@@ -111,10 +111,9 @@ class ItemBox(Item):
 
     def give_random_item(self, player):
         """ Gestion du don d'objet au joueur"""
-        # Test en donnant obligatoirement un champignon (A MODIFIER)
         if player.item is None:
             available_items = [Mushroom, Fake_ItemBox, Banana, GreenShell, BlueShell, Star, Bobomb]
-            # Choix équiprobable entre les items de la liste 
+            # Choix équiprobable entre les items de la liste (A MODIFIER)
             item_class = random.choice(available_items)
             # Attribution de l'item au joueur
             player.item = item_class()
@@ -154,7 +153,7 @@ class Fake_ItemBox(Item):
 
         # Bruitage du choc
         if audio_controller:
-            audio_controller.play_sound("collision_rock") # A MODIFIER
+            audio_controller.play_sound("break_fake_itembox") 
             audio_controller.play_sound(f"{player.character_name}_damage")
 
         # Désactivation de l'item
