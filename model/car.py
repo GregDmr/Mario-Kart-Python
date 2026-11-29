@@ -421,6 +421,27 @@ class Car:
         self.vx = self.slide_wx * sind(self.angle) + self.slide_wy * cosd(self.angle)
         self.vy = self.slide_wx * cosd(self.angle) - self.slide_wy * sind(self.angle)
         self.omegad = 0
+        #coins en pixels, avec une marge de sécurité ajoutée sur la longueur
+        safety_offset = 5
+        front_px = ppm*(self.car_height/2 - self.center_grav_x) + safety_offset
+        rear_px = -ppm*(self.car_height/2 + self.center_grav_x) - safety_offset
+        side_px = ppm*self.car_width/2
+        sin_a = sind(self.angle)
+        cos_a = cosd(self.angle)
+        cornerFR = (self.x - side_px*cos_a + front_px*sin_a, self.y + side_px*sin_a + front_px*cos_a)
+        cornerFL = (self.x + side_px*cos_a + front_px*sin_a, self.y - side_px*sin_a + front_px*cos_a)
+        cornerRR = (self.x - side_px*cos_a + rear_px*sin_a, self.y + side_px*sin_a + rear_px*cos_a)
+        cornerRL = (self.x + side_px*cos_a + rear_px*sin_a, self.y - side_px*sin_a + rear_px*cos_a)
+        wall_detect_coord = [cornerFR, cornerFL, cornerRR, cornerRL]
+        for corner in wall_detect_coord :
+            tile =self.circuit.get_tile_at_pixel(corner[0],corner[1])
+            if tile.road_type == 2 :
+                self.vx = -self.vx
+                self.vy = -self.vy
+                pass
+        self.timer_boost -= 1
+        if self.timer_boost == 0 :
+            self.vx = max(self.vx, 0)
         self.timer_slide -= 1  
 
     def boost(self):
@@ -446,7 +467,22 @@ class Car:
             self.omegad = 0
         for tire in self.list_tires:
             tire.rot_speed_tire = self.vx / tire.tire_radius #pour que la physique reprenne sans à-coup
+        safety_offset = 5
+        #coins avant en pixels, avec une marge de sécurité ajoutée sur la longueur
+        front_px = ppm*(self.car_height/2 - self.center_grav_x) + safety_offset
+        side_px = ppm*self.car_width/2
+        sin_a = sind(self.angle)
+        cos_a = cosd(self.angle)
+        cornerFR = (self.x - side_px*cos_a + front_px*sin_a, self.y + side_px*sin_a + front_px*cos_a)
+        cornerFL = (self.x + side_px*cos_a + front_px*sin_a, self.y - side_px*sin_a + front_px*cos_a)
+        wall_detect_coord = [cornerFR, cornerFL]
+        for corner in wall_detect_coord :
+            tile =self.circuit.get_tile_at_pixel(corner[0],corner[1])
+            if tile.road_type == 2 :
+                self.vx = -7.5
         self.timer_boost -= 1
+        if self.timer_boost == 0 :
+            self.vx = max(self.vx, 0) #au cas ou la colision est sur la frame de contact, eviter un boost en arriere
         self.special_flag = True
 
     def special_effect(self):
