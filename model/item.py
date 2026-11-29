@@ -36,7 +36,7 @@ class Item:
         """
         raise NotImplementedError(f"La méthode collision doit être implémentée dans {self.__class__.__name__}")
 
-    def update(self) -> None:
+    def update(self, audio_controller= None, circuit=None) -> None:
         """
         Décrémentation du timer
         """
@@ -71,9 +71,9 @@ class ItemBox(Item):
         super().__init__(x, y, size, image_path=c.SPRITE_ITEMBOX)
 
         # Durée avant réapparition du cube
-        self.respawn_delay = 1.0 
+        self.respawn_delay = 3.0
 
-    def update(self):
+    def update(self,circuit=None, audio_controller=None):
         """ Décrémentation du timer et réactivation du is_Active du cube"""
         # Utilisation de la fonction update de la classe mère pour la mise à jour du timer
         super().update()
@@ -218,24 +218,78 @@ class GreenShell(Item):
         self.x = float(x)
         self.y = float(y)
         self.angle = 0.0
-        self.speed = 12.0
+        # Vitesse de la carapace (sera adapté après dans lancer())
+        self.speed = 0 
+        # Directions de la carapace qui vont être utilisées dans lancer() pour s'aligner avec la direction du kart
         self.dir_x = 0.0
         self.dir_y = 0.0
+        # Composante vecteur vitesse en px/frame
+        self.vx = 0.0
+        self.vy = 0.0
+
+        # Taille carapace sur circuit
+        self.size = track_size
 
         # Synchronisation du rectangle Pygame avec les coordonnées initiales
         self.rect = self.image.get_rect(center=(int(self.x), int(self.y)))
 
-    def update(self):
-        """ Déplacement en ligne droite """
+        # Nombre de rebonds contre le mur autorisé
+        self.bounces_left = 5
+        self.to_remove = False
+
+    def update(self, circuit = None, audio_controller = None):
+        """ Déplacement en ligne droite + rebond sur les murs """
         if not self.is_active:
             return
 
-        # Déplacement frame par frame
-        self.x += self.dir_x * self.speed
-        self.y += self.dir_y * self.speed
+        # demi largeur du sprite pour trouver pixe au bord
+        radius = self.size // 2
+        # Sert à savoir si la carapace à ricoché à cette frame
+        bounce = False
+
+        # Axe x
+        # On teste le bord suivant x dans la direction ou la caparace avance
+        decalage_x = radius if self.vx > 0 else -radius
+        # Calcul des prochaines coordonnées de x
+        next_x = self.x + self.vx
+
+        # On teste si à la prochaine frame le pixel que l'on teste, qui est le pixel central du bord gauche ou droit sera dans un mur
+        if circuit.is_wall(next_x + decalage_x, self.y):
+            # Si c'est un mur, on anticipe le rebond et on inverse la vitesse selon x
+            self.vx = -self.vx  # Rebond horizontal
+            # On retire un rebond au nombre de rebond global
+            self.bounces_left -= 1
+            # On indique qu'il y a eu un rebond à cette frame
+            bounce = True
+        else:
+            # Si pas de rebond prévu prochaine frame, on mets à jour la psition suivant x de la carapace
+            self.x = next_x
+
+        # Axe Y (On fait exactement la meme chose que précédemment mais pour l'axe y)
+        decalage_y = radius if self.vy > 0 else -radius
+        next_y = self.y + self.vy
+
+        if circuit.is_wall(self.x, next_y + decalage_y):
+            self.vy = -self.vy  # Rebond vertical
+            self.bounces_left -= 1
+            bounce = True
+        else:
+            self.y = next_y
 
         # Synchronisation de la hitbox Pygame
         self.rect.center = (int(self.x), int(self.y))
+
+        # Gestion sfx et désintégration
+        if bounce:
+            # On retire la carapace si plus de rebonds restants
+            if self.bounces_left <= 0:
+                self.to_remove = True
+                if audio_controller:
+                    audio_controller.play_sound("greenshell_break")
+            else:
+                if audio_controller:
+                    audio_controller.play_sound("greenshell_bounce")
+
 
     def collision(self, player, audio_controller=None):
         if not self.is_active:
@@ -245,7 +299,7 @@ class GreenShell(Item):
         player.car.big_hit()
                 
         if audio_controller:
-            audio_controller.play_sound("collision_rock") # A MODIFIER
+            audio_controller.play_sound("collision_greenshell") 
             audio_controller.play_sound(f"{player.character_name}_damage")
 
                 
@@ -264,6 +318,9 @@ class GreenShell(Item):
         angle_rad = math.radians(self.angle)
         self.dir_x = math.sin(angle_rad)
         self.dir_y = math.cos(angle_rad)
+
+        self.vx = self.dir_x * self.speed
+        self.vy = self.dir_y * self.speed
 
         # Point d'apparition devant le kart 
         dist = 40
@@ -329,7 +386,7 @@ class BlueShell(Item):
         car_speed = player.car.calcul_vitesse_abs()
         self.speed = max(self.speed_min, min(car_speed + 2.0, self.speed_max))
 
-    def update(self):
+    def update(self,circuit=None, audio_controller=None):
         """Mise à jour de la trajectoire à chaque frame."""
 
         # Guidage vers la cible
@@ -425,7 +482,7 @@ class Bobomb(Item):
         # Friction de la bombe pour empecher que sa vitesse explose à cause des accélération succesives
         self.friction = 0.95
 
-    def update(self):
+    def update(self,circuit=None, audio_controller=None):
         super().update()
 
         # Injection d'une petite accélération aléatoire

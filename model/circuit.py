@@ -81,6 +81,13 @@ class Circuit:
         # On récupère la tuile associée à (x,y)
         return self.get_tile(col, row)
 
+    def is_wall(self, px: float, py:float) -> bool:
+        """ Vérifie si la position (px, py) en pixel touche un mur (mur = 2 selon track_converter)"""
+        tile = self.get_tile_at_pixel(px,py)
+        if tile is None:
+            return True
+        return tile.road_type == 2
+    
     def pixel_width(self) -> int:
         """ Calcule et retourne la largeur totale du circuit en pixels """
         return self.cols * TILE_SIZE

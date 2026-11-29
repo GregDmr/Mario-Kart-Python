@@ -118,7 +118,7 @@ class GameModel:
         # Gestion des objets (réapparition + collisions + objets drop au sol)
         for item in self.items:
             # Mise à jour des items (décrémentations des cooldowns + gestion spécifique)
-            item.update()
+            item.update(self.circuit, audio_controller)
 
             # Explosion de la bombe si timer écoulée (ici pour générer le bruit de l'explosion)
             if isinstance(item, Bobomb) and item.is_armed and item.timer == 0.0:
