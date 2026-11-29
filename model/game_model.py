@@ -95,7 +95,7 @@ class GameModel:
             car = Car(self.circuit, x, y, selected_car_index, angle)
             # Récupération du nom du perso du joueur
             char_name = CHARACTER_NAMES[selected_car_index]
-            player = Player(index, car)
+            player = Player(index, car, char_name)
 
             self.cars.append(car)
             self.players.append(player)
