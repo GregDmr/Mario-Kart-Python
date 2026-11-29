@@ -6,7 +6,7 @@ from model.road_tile import RoadTile
 from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMenu, texture_path
 from pygame.image import load
 from pygame.transform import scale
-from model.item import ItemBox
+from model.item import Bobomb
 
 class GameModel:
     """ Représentation du modèle global du jeu """
@@ -56,7 +56,7 @@ class GameModel:
     def restart_race(self):
         """Relance la course sur le circuit déjà chargé, sans le reconvertir"""
         self.spawn_players()
-        self.items = list(self.circuit.item_boxes)
+        self.items = list(self.circuit.items)
         for item in self.items:
             item.is_active = True
         self.change_state(GameState.RACING)
@@ -72,7 +72,7 @@ class GameModel:
         self.circuit_texture_render = scale(self.circuit_texture_render, (WINDOW_WIDTH, WINDOW_HEIGHT))
 
         # Récupération des cubes d'items chargés par le circuit
-        self.items = self.circuit.item_boxes
+        self.items = self.circuit.items
 
         # Instanciation karts et joueurs
         self.spawn_players()
@@ -103,18 +103,23 @@ class GameModel:
         # Sécurité si le jeu n'est pas en cours de course ou si aucun circuit n'est chargé
         if self.state != GameState.RACING or self.circuit is None:
             return
+
         # Mise à jour de la position de la voiture et de ses propriétés internes
         for player in self.players:
             player.car.update_position()
             player.update_progress(self.circuit)
             if player.laps >= self.circuit.laps:
-                self.finish_race(player)
+                self.finish_race(player, audio_controller)
                 return
 
         # Gestion des objets (réapparition + collisions + objets drop au sol)
         for item in self.items:
-            # Vérifie si le délai de 3 secondes est écoulé pour faire réapparaître l'objet
+            # Mise à jour des items (décrémentations des cooldowns + gestion spécifique)
             item.update()
+
+            # Explosion de la bombe si timer écoulée (ici pour générer le bruit de l'explosion)
+            if isinstance(item, Bobomb) and item.is_armed and item.timer == 0.0:
+                item.explosion(audio_controller)
 
             # Collision uniquement si l'objet est actif et qu'il touche la voiture
             for player in self.players:
@@ -124,10 +129,12 @@ class GameModel:
         # Nettoyage de la liste d'items suivant le booléen to_remove
         self.items = [item for item in self.items if not item.to_remove]
 
-    def finish_race(self, winner: Player) -> None:
+    def finish_race(self, winner: Player, audio_controller=None) -> None:
         """Termine la course et affiche l'écran de fin avec le nom du vainqueur"""
         self.menus[GameState.RESULTS].title = f"{winner.name} gagne !"
         self.change_state(GameState.RESULTS)
+        if audio_controller:
+            audio_controller.play_sound("finish_race")
 
     def respawn(self, player_index: int) -> None:
         """Replace la voiture du joueur au dernier point de passage qu'il a franchi"""
@@ -140,6 +147,15 @@ class GameModel:
             return
 
         # On récupère l'item utilisé par le jour pour savoir si on doit le déposer sur la piste
-        drop_item = player.use_item(audio_controller)
-        if drop_item is not None:
+        drop_item = player.use_item(game_model=self, audio_controller=audio_controller)
+        if drop_item:
             self.items.append(drop_item)
+
+    def get_target_for_blueshell(self, launcher_player):
+        """
+        Retourne le joueur qui doit être ciblé par la carapace bleue (lautre joueur car uniquement deux joueurs)
+        """
+        for player in self.players:
+            if player != launcher_player:
+                return player
+        return None

@@ -3,7 +3,7 @@ from constants import TILE_SIZE
 import json 
 import os
 from tools.track_converter import convert_track
-from model.item import ItemBox
+from model.item import ItemBox, BoostPad, OilSpill
 from model.checkpoint import Checkpoint
 
 
@@ -21,11 +21,8 @@ class Circuit:
         self.name = config.get("track_name", "Circuit")
         self.starting_positions = config.get("starting_positions", [])
         
-        # Instanciation immédiate des ItemBox depuis les coordonnées du JSON
-        self.item_boxes = [
-            ItemBox(x=box["x"], y=box["y"]) 
-            for box in config.get("item_boxes", [])
-        ]
+        # Chargement des items via la méthode définie
+        self.items = self.load_items(config)
 
         # Points de passage dans l'ordre, ligne d'arrivée et nombre de tours
         self.checkpoints = [self.read_checkpoint(cp) for cp in config["checkpoints"]]
@@ -53,6 +50,15 @@ class Circuit:
         self.rows = len(self.grid) if self.grid else 0
         self.cols = len(self.grid[0]) if self.grid else 0
 
+    def load_items(self, config):
+        """Chargement des items indiqués pour chaque circuit dans le JSON"""
+        class_to_key = {ItemBox: "item_boxes", BoostPad: "boost_pads",OilSpill: "oil_spills"}
+        liste_items = []
+        for cls, json_key in class_to_key.items():
+            for data in config.get(json_key, []):
+                liste_items.append(cls(**data))
+        return liste_items
+    
     def read_checkpoint(self, data: dict) -> Checkpoint:
         """Crée un Checkpoint à partir de sa description dans le JSON"""
         return Checkpoint(data["x"], data["y"], data["width"], data["height"], data["angle"])

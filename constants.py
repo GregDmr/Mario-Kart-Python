@@ -2,6 +2,7 @@ import pygame
 from pathlib import Path
 
 FPS = 60
+DEBUG = False
 
 TILE_SIZE = 1
 GRID_COLS = 120*12
@@ -128,3 +129,5 @@ SPRITE_GREEN_SHELL = PATH_ITEMS / "sprite_green_shell.webp"
 SPRITE_BLUE_SHELL = PATH_ITEMS / "sprite_blue_shell.webp"
 SPRITE_STAR = PATH_ITEMS / "sprite_star.webp"
 SPRITE_BOBOMB = PATH_ITEMS / "sprite_bobomb.webp"
+SPRITE_BOOST_PAD = PATH_ITEMS / "sprite_boost_pad.webp"
+SPRITE_OIL_SPILL = PATH_ITEMS / "sprite_oil_spill.webp"

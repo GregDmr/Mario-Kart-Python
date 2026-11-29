@@ -332,9 +332,9 @@ class Car:
         return rotated, rect
 
     def debug_variables(self,font) -> pygame.Surface:
-        #FOR DEBUGGING TO REMOVE LATER ON
-        surf_text = font.render(f"vx: {self.vx:.2f}  vy: {self.vy:.2f}  angle: {self.angle:.1f}  desired_torque: {self.desired_torque:.2f}  steering: {self.steering_angle:.3f}", True, (255, 255, 255))
-        return surf_text    
+        if c.DEBUG:
+            surf_text = font.render(f"vx: {self.vx:.2f}  vy: {self.vy:.2f}  angle: {self.angle:.1f}  desired_torque: {self.desired_torque:.2f}  steering: {self.steering_angle:.3f}", True, (255, 255, 255))
+            return surf_text    
 
     def render_tire_mark(self,tire_mark):
         self.tire_mark_list.append(tire_mark)
@@ -450,8 +450,10 @@ class Car:
         self.special_flag = True
 
     def special_effect(self):
-        """ Effet spécial pour l'étoile, un peu plus rapide et peut être rendre la voiture plsu maniable"""
-        self.timer_special = 240
+        """ Effet spécial pour l'étoile, un peu plus rapide et peut être rendre la voiture plsu maniable
+            Adaptation du temps pour être calé sur la musique
+        """
+        self.timer_special = 180
 
     def special_control(self, input_dico):
         """ Pendant l'étoile : la vitesse varie linéairement vers +/-22 m/s, la direction se contrôle avec omegad """
