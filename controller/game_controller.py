@@ -82,7 +82,9 @@ class GameController:
 
     def handle_menu_key(self, menu, key: int):
         """Mêmes touches pour tous les menus """
-        if key in UP_KEYS:
+        if menu.waiting_key:  #Le menu des commandes attend une touche : elle lui est transmise telle quelle
+            menu.capture_key(key)
+        elif key in UP_KEYS:
             menu.move(-1)
         elif key in DOWN_KEYS:
             menu.move(1)

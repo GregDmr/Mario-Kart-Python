@@ -13,7 +13,7 @@ MAX_VISIBLE_OPTIONS = 6  #Au-delà, la liste défile
 
 HINTS = {  #Rappel des touches propre à chaque écran
     GameState.MENU: "↑ ↓ : choisir    Entrée : valider    Echap : quitter",
-    GameState.KEYBINDS: "↑ ↓ : choisir    Entrée : réinitialiser ou retour    Echap : retour",
+    GameState.KEYBINDS: "↑ ↓ : choisir    Entrée : modifier    Echap : retour",
     GameState.TRACK_SELECT: "↑ ↓ : choisir    Entrée : choisir les personnages    Echap : retour",
     GameState.CAR_SELECT: "↑ ↓ : choisir    Entrée : valider    Echap : retour",
     GameState.PAUSE: "↑ ↓ : choisir    Entrée : valider    Echap : reprendre",
@@ -88,6 +88,10 @@ class GameView:
                 self._draw_preview_panel(preview, menu.options[menu.selected])
             else:  #choix des personnages : icône et statistiques
                 self._draw_car_panel(preview, menu.options[menu.selected], menu.stats())
+
+        if menu.message:
+            message = self.font.render(menu.message, True, COLOR_ACCENT)
+            self.screen.blit(message, message.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT - 90)))
 
     def _draw_results(self, menu: Menu):
         """Ecran de fin : nom du vainqueur au centre, bouton de retour au menu en bas"""

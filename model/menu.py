@@ -17,6 +17,8 @@ class Menu(ABC):
     """Classe pour un menu générique"""
 
     title: str = ""
+    waiting_key: bool = False  #Vrai si le menu attend une touche à enregistrer (menu des commandes)
+    message: str = ""  #Message affiché sous les options
 
     def __init__(self, game_model, options: list[str]):
         """Crée le menu à partir du modèle et de ses options"""
@@ -89,12 +91,29 @@ class KeybindsMenu(Menu):
         self.options += ["Réinitialiser", "Retour"]
 
     def select(self):
-        """Réinitialise les touches ou revient au menu principal"""
-        if self.selected == len(self.entries):  #Option "Réinitialiser"
+        """Attend la nouvelle touche de la ligne choisie, ou réinitialise, ou revient au menu principal"""
+        if self.selected < len(self.entries):
+            self.waiting_key = True
+            self.message = "Appuyez sur la nouvelle touche (Echap : annuler)"
+        elif self.selected == len(self.entries):  #Option "Réinitialiser"
             self.game_model.reset_keybinds()
             self.refresh_options()
-        elif self.selected > len(self.entries):  #Option "Retour"
+        else:  #Option "Retour"
             self.back()
+
+    def capture_key(self, key: int):
+        """Enregistre la touche appuyée pendant l'attente, sauf Echap (annule) ou touche prise par une autre action"""
+        player, action = self.entries[self.selected]
+        if key == pygame.K_ESCAPE:
+            self.waiting_key = False
+            self.message = ""
+        elif self.game_model.is_key_used(key) and key not in self.game_model.keybinds[player][action]:
+            self.message = "Touche déjà utilisée, choisissez-en une autre"
+        else:
+            self.game_model.set_key(player, action, key)
+            self.waiting_key = False
+            self.message = ""
+            self.refresh_options()
 
     def back(self):
         """Revient au menu principal"""
