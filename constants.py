@@ -2,7 +2,7 @@ import pygame
 from pathlib import Path
 
 FPS = 60
-DEBUG = False
+DEBUG = True
 
 TILE_SIZE = 1
 GRID_COLS = 120*12
@@ -84,7 +84,7 @@ CAR_SPRITE = ["01_yellow_test.png", "02_DK.png", "03_WL.png", "04_YO.png", "05_R
 CAR_SPRITES_DIRECTORY = "assets/sprites/cars"
 CAR_ICONS_DIRECTORY = "assets/sprites/icons"  #icônes du choix des personnages, même nom de fichier que le sprite
 CAR_NAMES = ["Voiture test", "DK", "WL", "YO", "RK", "PE", "BW"]
-CHARACTER_NAMES = ["Mii", "DK", "waluigi", "yoshi", "RK", "peach", "bowser"] #noms affichés dans le menu, et préfixe des sons (même casse que les fichiers)
+CHARACTER_NAMES = ["Mii", "DK", "Waluigi", "Yoshi", "RK", "Peach", "Bowser"] #noms affichés dans le menu, et préfixe des sons (même casse que les fichiers)
 SELECTABLE_CARS = [1, 2, 3, 4, 5, 6]  #indices des voitures proposées dans le menu
 #statistiques sur 10 affichées dans le choix des personnages (provisoires, sans effet sur la physique)
 CAR_STATS = [

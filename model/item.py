@@ -10,7 +10,7 @@ class Item:
     Classe mère de tous les items présents sur la piste
     """
 
-    def __init__(self, x: float, y: float, size: int = 32, image_path=None):
+    def __init__(self, x: float, y: float, track_size: int = 32, item_size = 16, image_path=None):
         # Booléens pour gérer l'état de l'item
         self.is_active = True  # Visibilité ou interaction sur la piste
         self.to_remove = False  # Indique si l'objet doit être détruit ou non
@@ -18,9 +18,8 @@ class Item:
 
         # Chargement et redimensionnement du sprite
         raw_img = pygame.image.load(str(image_path)).convert_alpha()
-        self.image = pygame.transform.scale(raw_img, (size, size))
+        self.image = pygame.transform.scale(raw_img, (track_size, track_size))
         
-
         # Création et centrage du rectangle en une seule ligne
         self.rect = self.image.get_rect(center=(int(x), int(y)))
 
@@ -66,9 +65,9 @@ class ItemBox(Item):
     Gestion des ItemBox avec distribution d'un item au joueur
     """
 
-    def __init__(self, x: float, y: float, size: int = 32):
+    def __init__(self, x: float, y: float, track_size: int = 32):
         # Initialisation et positionnement via la classe mère Item
-        super().__init__(x, y, size, image_path=c.SPRITE_ITEMBOX)
+        super().__init__(x, y, track_size, image_path=c.SPRITE_ITEMBOX)
 
         # Durée avant réapparition du cube
         self.respawn_delay = 3.0
@@ -121,7 +120,7 @@ class ItemBox(Item):
 class Mushroom(Item):
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
         # Initialisation avec la classe mère Item
-        super().__init__(x, y, size=track_size, image_path=c.SPRITE_MUSHROOM)
+        super().__init__(x, y, track_size, image_path=c.SPRITE_MUSHROOM)
         self.name = "Mushroom"
         
         # Redimensionnement de l'icone pour le HUD
@@ -142,7 +141,7 @@ class Mushroom(Item):
 
 class Fake_ItemBox(Item):
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
-        super().__init__(x, y, size=track_size, image_path=c.SPRITE_FAKE_ITEMBOX)
+        super().__init__(x, y, track_size, image_path=c.SPRITE_FAKE_ITEMBOX)
         self.name = "Fake_ItemBox"
         # Redimensionnement de l'icone pour le HUD
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
@@ -175,7 +174,7 @@ class Fake_ItemBox(Item):
 
 class Banana(Item):
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
-        super().__init__(x, y, size=track_size, image_path=c.SPRITE_BANANA)
+        super().__init__(x, y, track_size, image_path=c.SPRITE_BANANA)
         self.name = "Banana"
         # Redimensionnement de l'icone pour le HUD
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
@@ -208,7 +207,7 @@ class Banana(Item):
 
 class GreenShell(Item):
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
-        super().__init__(x, y, size=track_size, image_path=c.SPRITE_GREEN_SHELL)
+        super().__init__(x, y, track_size, image_path=c.SPRITE_GREEN_SHELL)
         self.name = "GreenShell"
         # Redimensionnement de l'icone pour le HUD
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
@@ -345,7 +344,7 @@ class BlueShell(Item):
     """
 
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
-        super().__init__(x, y, size=track_size, image_path=c.SPRITE_BLUE_SHELL)
+        super().__init__(x, y, track_size, image_path=c.SPRITE_BLUE_SHELL)
         self.name = "BlueShell"
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
 
@@ -441,7 +440,7 @@ class BlueShell(Item):
 
 class Star(Item):
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
-        super().__init__(x, y, size=track_size, image_path=c.SPRITE_STAR)
+        super().__init__(x, y, track_size, image_path=c.SPRITE_STAR)
         self.name = "Star"
         # Redimensionnement de l'icone pour le HUD
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
@@ -453,12 +452,13 @@ class Star(Item):
     def use(self, player, audio_controller=None, game_model=None) -> None:
         if audio_controller:
             audio_controller.play_sound("use_star")
+            audio_controller.play_sound(f"{player.character_name}_happy")  
 
         player.car.special_effect()
 
 class Bobomb(Item):
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
-        super().__init__(x, y, size=track_size, image_path=c.SPRITE_BOBOMB)
+        super().__init__(x, y, track_size, image_path=c.SPRITE_BOBOMB)
         self.name = "Bobomb"
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
 
@@ -555,7 +555,7 @@ class BoostPad(Item):
     Gestion Boost Pad
     """
     def __init__(self, x: float = 0, y: float = 0, angle: float = 0, track_size: int = 64):
-        super().__init__(x, y, size=track_size, image_path=c.SPRITE_BOOST_PAD)
+        super().__init__(x, y, track_size, image_path=c.SPRITE_BOOST_PAD)
         self.name = "Boost_pad"
         # On tourne le sprite si besoin 
         if angle != 0:
@@ -586,7 +586,7 @@ class OilSpill(Item):
     Gestion flaque d'huile
     """
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 48):
-        super().__init__(x, y, size=track_size, image_path=c.SPRITE_OIL_SPILL)
+        super().__init__(x, y, track_size, image_path=c.SPRITE_OIL_SPILL)
         self.name = "Oil_spill"
         self.cooldown_delay = 3.0  # Durée d'attente entre deux activations de la collision
     
