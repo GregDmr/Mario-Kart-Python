@@ -99,6 +99,8 @@ class GameController:
             return
 
         for player, handler in zip(self.model.players, self.input_handlers):
+            if player.is_respawning():  #pas de commande pendant le retour au point de passage
+                continue
             player_input = handler.get_inputs() # Récupération d'un dictionnaire comportant toutes les actions avec un booléen
             self.apply_input(player.car, player_input) # Application du dictionnaire des inputs sur l'instance de la voiture
         self.model.update(self.audio_handler) # Mise à jour du modèle

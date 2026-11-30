@@ -37,6 +37,9 @@ PACEJKA_E_LAT = -2.2 #place le pic à un glissement d'environ 0.15, comme en lon
 RELAX_LENGTH = 0.3 #m, distance roulée pour atteindre 63% de la force
 RELAX_SPEED_MIN = 1.0 #m/s, sous cette vitesse la déformation se dissipe quand meme lentement
 MAX_SLIP = 0.2 #glissement max stocké dans le patch (pic de Pacejka vers 0.15)
+#Retour au dernier point de passage (touche ou chute dans le vide), en images
+RESPAWN_DURATION = 2 * FPS  #le kart disparaît pendant 2 s
+RESPAWN_FADE = FPS // 2  #durée du fondu de disparition, puis de celui de réapparition
 class GameState:
     MENU = "menu"
     TRACK_SELECT = "track_select"

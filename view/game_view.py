@@ -4,7 +4,7 @@ import pygame
 from constants import (
     WINDOW_WIDTH, WINDOW_HEIGHT, TILE_SIZE,
     COLOR_BG, COLOR_TEXT, COLOR_ACCENT, COLOR_PANEL, COLOR_PANEL_BORDER, COLOR_HINT, COLOR_HUD, STAT_MAX,
-    GameState, DEBUG
+    GameState, DEBUG, RESPAWN_DURATION, RESPAWN_FADE
 )
 from model.game_model import GameModel
 from model.menu import Menu
@@ -192,6 +192,7 @@ class GameView:
         # Affichage des karts
         for player in model.players:
             surf, rect = player.car.get_rotated_sprite()
+            surf.set_alpha(self._kart_alpha(player))  #fondu pendant le retour au point de passage
             self.screen.blit(surf, rect)
             surf_texte = player.car.debug_variables(self.font)
             if DEBUG:
@@ -205,6 +206,17 @@ class GameView:
         # Affichage interface des objets
         self._draw_items_hud(model.players)
         self._draw_race_hud(model)
+
+    def _kart_alpha(self, player) -> int:
+        """Opacité du kart (0 : invisible, 255 : opaque) : fondu de disparition, puis de réapparition au point de passage"""
+        if not player.is_respawning():
+            return 255
+        elapsed = RESPAWN_DURATION - player.respawn_timer
+        if elapsed < RESPAWN_FADE:  #disparition sur place
+            return 255 * (RESPAWN_FADE - elapsed) // RESPAWN_FADE
+        if player.respawn_timer <= RESPAWN_FADE:  #réapparition au point de passage
+            return 255 * (RESPAWN_FADE - player.respawn_timer) // RESPAWN_FADE
+        return 0
 
     def _draw_race_hud(self, model: GameModel) -> None:
         """Tour en cours de chaque joueur, sous son slot d'objet"""

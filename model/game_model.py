@@ -109,6 +109,9 @@ class GameModel:
 
         # Mise à jour de la position de la voiture et de ses propriétés internes
         for player in self.players:
+            if player.is_respawning():
+                player.update_respawn()
+                continue
             player.car.update_position()
             player.update_progress(self.circuit)
             if player.laps >= self.circuit.laps:
@@ -126,7 +129,7 @@ class GameModel:
 
             # Collision uniquement si l'objet est actif et qu'il touche la voiture
             for player in self.players:
-                if item.is_active and player.car.get_rect().colliderect(item.rect):
+                if item.is_active and not player.is_respawning() and player.car.get_rect().colliderect(item.rect):
                     item.collision(player, audio_controller)
 
         # Nettoyage de la liste d'items suivant le booléen to_remove
@@ -140,8 +143,8 @@ class GameModel:
             audio_controller.play_sound("finish_race")
 
     def respawn(self, player_index: int) -> None:
-        """Replace la voiture du joueur au dernier point de passage qu'il a franchi"""
-        self.players[player_index].respawn()
+        """Lance le retour de la voiture du joueur au dernier point de passage qu'il a franchi"""
+        self.players[player_index].start_respawn()
 
     def use_item(self, player_index: int, audio_controller=None) -> None:
         """ Le joueur utilise son objet (à compléter avec les objets) """
