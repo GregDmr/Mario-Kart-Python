@@ -132,6 +132,8 @@ class GameModel:
                 player.update_respawn()
                 continue
             player.car.update_position()
+            if self.circuit.is_void(player.car.x, player.car.y):  #chute dans le vide ou sortie de la carte
+                player.start_respawn()
             player.update_progress(self.circuit)
             if player.laps >= self.circuit.laps:
                 self.finish_race(player, audio_controller)

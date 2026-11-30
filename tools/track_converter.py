@@ -6,7 +6,7 @@ import os
 import pygame
 from constants import GRID_COLS, GRID_ROWS, TILE_SIZE
 
-references = [(48, 48, 48), (0, 255, 0), (127, 51, 0), (0,255,255), (255,0,0), (255,216,0)]      #route, herbe, mur, glace, vibreur, sable
+references = [(48, 48, 48), (0, 255, 0), (127, 51, 0), (0,255,255), (255,0,0), (255,216,0), (128,0,255)]      #route, herbe, mur, glace, vibreur, sable, vide
 WALL_MAX_ERROR = 100 # erreur max (somme des carrés) pour qu'une tuile soit classée mur
 
 def convert_track(chosen_track_path : str) -> list[list[int]]:
@@ -23,7 +23,7 @@ def convert_track(chosen_track_path : str) -> list[list[int]]:
     Returns:
         Matrice de GRID_ROWS lignes et GRID_COLS colonnes, accessible par
         matrix[row][col]. IDs : 0 = route, 1 = herbe, 2 = mur, 3 = glace,
-        4 = vibreur, 5 = sable.
+        4 = vibreur, 5 = sable, 6 = vide.
     """
     image = pygame.image.load(chosen_track_path) #doit etre 24 bits ou plus
     resized = pygame.transform.smoothscale(image, (GRID_COLS * TILE_SIZE, GRID_ROWS * TILE_SIZE))

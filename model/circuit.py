@@ -88,6 +88,13 @@ class Circuit:
         if tile is None:
             return True
         return tile.road_type == 2
+
+    def is_void(self, px: float, py: float) -> bool:
+        """ Vérifie si la position (px, py) en pixel est dans le vide (vide = 6 selon track_converter) ou hors de la carte"""
+        tile = self.get_tile_at_pixel(px, py)
+        if tile is None:
+            return True
+        return tile.road_type == 6
     
     def pixel_width(self) -> int:
         """ Calcule et retourne la largeur totale du circuit en pixels """
