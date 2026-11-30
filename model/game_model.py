@@ -31,6 +31,24 @@ class GameModel:
             GameState.RESULTS: ResultsMenu(self),
         }
 
+    def is_key_used(self, key: int) -> bool:
+        """Indique si la touche sert déjà à une action de l'un des joueurs"""
+        for player_keys in self.keybinds:
+            for keys in player_keys.values():
+                if key in keys:
+                    return True
+        return False
+
+    def set_key(self, player: int, action: str, key: int) -> None:
+        """Associe une seule touche à l'action du joueur"""
+        self.keybinds[player][action] = [key]
+
+    def reset_keybinds(self) -> None:
+        """Remet les touches par défaut, dans les mêmes dictionnaires (lus par les InputHandler)"""
+        for player_keys, default_keys in zip(self.keybinds, DEFAULT_KEYBINDS):
+            player_keys.clear()
+            player_keys.update({action: list(keys) for action, keys in default_keys.items()})
+
     def current_menu(self):
         """Menu de l'état courant, ou None """
         return self.menus.get(self.state)  #get renvoie None si l'état n'a pas de menu (ex : RACING)
