@@ -78,6 +78,7 @@ CENTER_GRAVITY_X = [0.05,-0.1,-0.1,-0.12,-0.1,0.05,-0.12] #position longitudinal
 MASS = [900,195,180,165,190,160,215]  #masse en kg (pilote compris pour les karts)
 CAR_WIDTH = [2,1.5,1.5,1.5,1.5,1.5,1.5] #m
 CAR_HEIGHT = [4.7,2,2.5,2,2,2,2]#m, sprites en 60x80 (WL en 60x100)
+COLISION_RADIUS = [22,16,16,16,16,16,16] #px, cercle de collision entre voitures : un peu au-dessus de la demi-largeur, donc trop court sur la longueur (voulu)
 WHEEL_LENGTH = [0.65,0.38,0.38,0.38,0.38,0.38,0.42] #m, taille de la roue vue de dessus, dans le sens de roulage
 WHEEL_WIDTH = [0.25,0.25,0.25,0.25,0.25,0.25,0.3] #m
 TIRE_RADIUS = [0.3,0.15,0.15,0.15,0.15,0.15,0.15] #m, rayon de roulement (sert au glissement et au régime moteur)

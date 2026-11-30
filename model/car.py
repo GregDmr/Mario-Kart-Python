@@ -35,6 +35,7 @@ class Car:
         propulsion = c.RWD[chosen_car]
         self.final_drive = c.FINAL_DRIVE[chosen_car]
         self.engine_speed_max = 750 #les deux valeurs a equilibrer en essais.
+        self.colision_radius = c.COLISION_RADIUS[chosen_car]
         # Conversion des coordonnées de la grille en pixels
         self.x = start_col * c.TILE_SIZE + c.TILE_SIZE // 2
         self.y = start_row * c.TILE_SIZE + c.TILE_SIZE // 2
@@ -547,3 +548,13 @@ class Car:
                 break #un seul changement de sens même si 2 coins touchent le mur
         self.timer_special -= 1
         self.special_flag = True
+
+    def car_colision(self, vector_tuple, other_mass):
+        """Choc avec une autre voiture : poussée fixe selon la normale, plus forte si l'autre voiture est plus lourde"""
+        nx, ny = vector_tuple  #normale dans le repère piste, dirigée à l'opposé de l'autre voiture
+        nx_car = nx*sind(self.angle) + ny*cosd(self.angle)
+        ny_car = nx*cosd(self.angle) - ny*sind(self.angle)
+
+        kick = 3.0 * other_mass / (self.mass + other_mass)  #m/s ajoutés par frame de contact, à ajuster
+        self.vx += kick * nx_car
+        self.vy += kick * ny_car

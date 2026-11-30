@@ -7,7 +7,7 @@ from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMen
 from pygame.image import load
 from pygame.transform import scale
 from model.item import Bobomb
-
+import math
 class GameModel:
     """ Représentation du modèle global du jeu """
     def __init__(self):
@@ -109,7 +109,7 @@ class GameModel:
             y = spawn["y"]
             angle = spawn.get("angle", 90)
             selected_car_index = self.chosen_cars[index]
-
+            self.colision_dist =0
             # Instanciation de la voiture et du joueur associés
             car = Car(self.circuit, x, y, selected_car_index, angle)
             # Récupération du nom du perso du joueur
@@ -118,6 +118,21 @@ class GameModel:
 
             self.cars.append(car)
             self.players.append(player)
+            
+            for player in self.players :
+                self.colision_dist += player.car.colision_radius
+
+    def compute_distance(self, list_carpos: list) -> float | None:
+        """Distance entre les deux voitures, None s'il n'y a pas exactement deux positions"""
+        if len(list_carpos) != 2:  #ex : une voiture en respawn
+            return None
+        (x1, y1), (x2, y2) = list_carpos
+        return math.hypot(x1 - x2, y1 - y2)
+
+    def normal_vect(self, list_carpos: list,distance) -> float | None:
+            """vecteur normal entre deux voitures"""
+            (x1, y1), (x2, y2) = list_carpos
+            return ((x1 - x2)/distance, (y1 - y2)/distance)
 
     def update(self, audio_controller=None) -> None:
         """ Fonction de mise à jour du jeu pendant la course """
@@ -127,18 +142,29 @@ class GameModel:
             return
 
         # Mise à jour de la position de la voiture et de ses propriétés internes
+        list_carpos = []
+        list_carpos.clear()
         for player in self.players:
             if player.is_respawning():
                 player.update_respawn()
                 continue
+            
             player.car.update_position()
+            list_carpos.append((player.car.x,player.car.y))
             if self.circuit.is_void(player.car.x, player.car.y):  #chute dans le vide ou sortie de la carte
                 player.start_respawn()
             player.update_progress(self.circuit)
             if player.laps >= self.circuit.laps:
                 self.finish_race(player, audio_controller)
                 return
-
+        car_dist = self.compute_distance(list_carpos)
+        
+        if car_dist is not None and car_dist < self.colision_dist:
+            normal_vect = self.normal_vect(list_carpos, car_dist)
+            car_a = self.players[0].car
+            car_b = self.players[1].car
+            car_a.car_colision(normal_vect, car_b.mass)
+            car_b.car_colision((-normal_vect[0], -normal_vect[1]), car_a.mass)
         # Gestion des objets (réapparition + collisions + objets drop au sol)
         for item in self.items:
             # Mise à jour des items (décrémentations des cooldowns + gestion spécifique)
