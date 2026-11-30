@@ -7,12 +7,12 @@
     {"player_id": 2, "x": 545, "y": 745, "angle": 90}
   ],
   "checkpoints": [
-    {"x": 1230, "y": 548, "width": 130, "height": 25, "angle": 180},
-    {"x": 948, "y": 100, "width": 25, "height": 150, "angle": 270},
-    {"x": 135, "y": 238, "width": 130, "height": 25, "angle": 0},
-    {"x": 392, "y": 588, "width": 78, "height": 25, "angle": 0}
+    {"x": 1237, "y": 548, "width": 119, "height": 25, "angle": 180, "respawn_x": 1295, "respawn_y": 560},
+    {"x": 948, "y": 117, "width": 25, "height": 107, "angle": 270, "respawn_x": 960, "respawn_y": 175},
+    {"x": 9, "y": 238, "width": 232, "height": 25, "angle": 0, "respawn_x": 200, "respawn_y": 250},
+    {"x": 9, "y": 588, "width": 502, "height": 25, "angle": 0, "respawn_x": 431, "respawn_y": 600}
   ],
-  "finish_line": {"x": 640, "y": 718, "width": 30, "height": 75, "angle": 90},
+  "finish_line": {"x": 640, "y": 663, "width": 30, "height": 139, "angle": 90, "respawn_x": 655, "respawn_y": 755},
   "item_boxes": [
     {"x": 436, "y": 152},
     {"x": 700, "y": 418},

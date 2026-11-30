@@ -18,47 +18,59 @@
   ],
   "checkpoints": [
     {
-      "x": 1168,
+      "x": 1155,
       "y": 325,
-      "width": 169,
+      "width": 267,
       "height": 30,
-      "angle": 180
+      "angle": 180,
+      "respawn_x": 1252,
+      "respawn_y": 340
     },
     {
-      "x": 621,
+      "x": 600,
       "y": 276,
-      "width": 169,
+      "width": 210,
       "height": 30,
-      "angle": 0
+      "angle": 0,
+      "respawn_x": 705,
+      "respawn_y": 291
     },
     {
       "x": 548,
-      "y": 384,
+      "y": 355,
       "width": 30,
-      "height": 169,
-      "angle": 270
+      "height": 219,
+      "angle": 270,
+      "respawn_x": 563,
+      "respawn_y": 468
     },
     {
       "x": 262,
-      "y": 37,
+      "y": 18,
       "width": 30,
-      "height": 169,
-      "angle": 270
+      "height": 208,
+      "angle": 270,
+      "respawn_x": 277,
+      "respawn_y": 121
     },
     {
-      "x": 111,
+      "x": 18,
       "y": 499,
-      "width": 169,
+      "width": 282,
       "height": 30,
-      "angle": 0
+      "angle": 0,
+      "respawn_x": 195,
+      "respawn_y": 514
     }
   ],
   "finish_line": {
     "x": 576,
-    "y": 612,
+    "y": 590,
     "width": 33,
-    "height": 166,
-    "angle": 90
+    "height": 208,
+    "angle": 90,
+    "respawn_x": 592,
+    "respawn_y": 695
   },
   "item_boxes": [
     {
