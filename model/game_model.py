@@ -3,7 +3,7 @@ from model.car import Car
 from model.player import Player
 from model.circuit import Circuit
 from model.road_tile import RoadTile
-from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMenu, texture_path
+from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMenu, KeybindsMenu, texture_path
 from pygame.image import load
 from pygame.transform import scale
 from model.item import Bobomb
@@ -25,6 +25,7 @@ class GameModel:
         # Un menu par état qui en a un
         self.menus: dict[str, Menu] = {
             GameState.MENU: MainMenu(self),
+            GameState.KEYBINDS: KeybindsMenu(self),
             GameState.TRACK_SELECT: TrackMenu(self),
             GameState.CAR_SELECT: CarMenu(self),
             GameState.PAUSE: PauseMenu(self),

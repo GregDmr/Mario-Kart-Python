@@ -1,5 +1,6 @@
 import os
 import json
+import pygame
 from abc import ABC, abstractmethod
 from constants import GameState, PATH_TRACKS, CHARACTER_NAMES, SELECTABLE_CARS, CAR_SPRITE, CAR_ICONS_DIRECTORY, CAR_STATS
 
@@ -45,21 +46,59 @@ class Menu(ABC):
 
 
 class MainMenu(Menu):
-    """Menu principal : jouer ou quitter (penser à rajouter une option keybinds si on veut rajouter la possibilité de choisir ses touches) """
+    """Menu principal : jouer, changer les commandes ou quitter"""
 
     title = "Jeu de course 2D"
 
     def __init__(self, game_model):
-        super().__init__(game_model, ["Jouer", "Quitter"])  #Appelle le constructeur de Menu avec les options de ce menu
+        super().__init__(game_model, ["Jouer", "Commandes", "Quitter"])  #Appelle le constructeur de Menu avec les options de ce menu
 
     def select(self):
         if self.selected == 0:  #Option "Jouer"
             self.game_model.change_state(GameState.TRACK_SELECT)
+        elif self.selected == 1:  #Option "Commandes"
+            self.game_model.change_state(GameState.KEYBINDS)
         else:  #Option "Quitter" : le modèle ne ferme pas le jeu lui-même, il passe en QUIT et le contrôleur s'en charge
             self.game_model.change_state(GameState.QUIT)
 
     def back(self):
         self.game_model.change_state(GameState.QUIT)  #Echap dans le menu principal quitte le jeu
+
+
+ACTION_LABELS = {"accelerate": "Accélérer", "decelerate": "Freiner", "turn_left": "Gauche",
+                 "turn_right": "Droite", "use_item": "Objet", "klaxon": "Klaxon", "respawn": "Replacer"}
+
+
+class KeybindsMenu(Menu):
+    """Affichage et modification des touches des deux joueurs"""
+
+    title = "Commandes"
+
+    def __init__(self, game_model):
+        """Crée une ligne par action de chaque joueur, puis Réinitialiser et Retour"""
+        self.entries = [(player, action) for player, player_keys in enumerate(game_model.keybinds) for action in player_keys]  #(joueur, action) de chaque ligne
+        super().__init__(game_model, [])
+        self.refresh_options()
+
+    def refresh_options(self):
+        """Recalcule le texte des options à partir des touches actuelles"""
+        self.options = []
+        for player, action in self.entries:
+            keys = " / ".join(pygame.key.name(key) for key in self.game_model.keybinds[player][action])
+            self.options.append(f"J{player + 1} {ACTION_LABELS[action]} : {keys}")
+        self.options += ["Réinitialiser", "Retour"]
+
+    def select(self):
+        """Réinitialise les touches ou revient au menu principal"""
+        if self.selected == len(self.entries):  #Option "Réinitialiser"
+            self.game_model.reset_keybinds()
+            self.refresh_options()
+        elif self.selected > len(self.entries):  #Option "Retour"
+            self.back()
+
+    def back(self):
+        """Revient au menu principal"""
+        self.game_model.change_state(GameState.MENU)
 
 
 class TrackMenu(Menu):

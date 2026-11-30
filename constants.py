@@ -39,6 +39,7 @@ RELAX_SPEED_MIN = 1.0 #m/s, sous cette vitesse la déformation se dissipe quand 
 MAX_SLIP = 0.2 #glissement max stocké dans le patch (pic de Pacejka vers 0.15)
 class GameState:
     MENU = "menu"
+    KEYBINDS = "keybinds"
     TRACK_SELECT = "track_select"
     CAR_SELECT = "car_select"
     LOADING = "loading"
