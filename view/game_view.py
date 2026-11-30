@@ -180,6 +180,9 @@ class GameView:
         if model.circuit is None:
             return
 
+        if DEBUG:
+            self._draw_checkpoints(model.circuit)
+
         # Affichage des items sur la piste (avant le kart pour qu'ils soient en dessous de celui ci)
         for item in model.items:
             item.draw(self.screen)
@@ -215,6 +218,16 @@ class GameView:
         # Affichage interface des objets
         self._draw_items_hud(model.players)
         self._draw_race_hud(model)
+
+    def _draw_checkpoints(self, circuit) -> None:
+        """Contour des points de passage (numérotés dans l'ordre) et de la ligne d'arrivée, avec leur point de réapparition"""
+        zones = [(str(i), cp, (255, 0, 255)) for i, cp in enumerate(circuit.checkpoints)]
+        zones.append(("arrivée", circuit.finish_line, (255, 255, 255)))
+        for label, zone, color in zones:
+            pygame.draw.rect(self.screen, color, zone.rect, 2)
+            x, y, _ = zone.respawn_position()
+            pygame.draw.circle(self.screen, color, (x, y), 5)
+            self.screen.blit(self.hint_font.render(label, True, color), (zone.rect.right + 4, zone.rect.top))
 
     def _kart_alpha(self, player) -> int:
         """Opacité du kart (0 : invisible, 255 : opaque) : fondu de disparition, puis de réapparition au point de passage"""
