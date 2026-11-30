@@ -64,12 +64,12 @@
     }
   ],
   "finish_line": {
-    "x": 576,
+    "x": 690,
     "y": 590,
     "width": 33,
     "height": 208,
     "angle": 90,
-    "respawn_x": 592,
+    "respawn_x": 706,
     "respawn_y": 695
   },
   "item_boxes": [
