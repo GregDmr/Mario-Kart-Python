@@ -1,0 +1,118 @@
+{
+  "track_name": "Circuit_Precipice",
+  "track_id": "ID_004",
+  "laps": 3,
+  "starting_positions": [
+    {
+      "player_id": 1,
+      "x": 578,
+      "y": 597,
+      "angle": 135
+    },
+    {
+      "player_id": 2,
+      "x": 488,
+      "y": 597,
+      "angle": 135
+    }
+  ],
+  "checkpoints": [
+    {
+      "x": 982,
+      "y": 19,
+      "width": 30,
+      "height": 230,
+      "angle": 90,
+      "respawn_x": 1035,
+      "respawn_y": 125
+    },
+    {
+      "x": 1042,
+      "y": 597,
+      "width": 30,
+      "height": 200,
+      "angle": 270,
+      "respawn_x": 1058,
+      "respawn_y": 703
+    },
+    {
+      "x": 488,
+      "y": 276,
+      "width": 224,
+      "height": 22,
+      "angle": 225,
+      "respawn_x": 600,
+      "respawn_y": 287
+    },
+    {
+      "x": 19,
+      "y": 434,
+      "width": 273,
+      "height": 23,
+      "angle": 0,
+      "respawn_x": 124,
+      "respawn_y": 446
+    }
+  ],
+  "finish_line": {
+    "x": 484,
+    "y": 518,
+    "width": 232,
+    "height": 30,
+    "angle": 135,
+    "respawn_x": 600,
+    "respawn_y": 533
+  },
+  "item_boxes": [
+    {
+      "x": 621,
+      "y": 444
+    },
+    {
+      "x": 652,
+      "y": 476
+    },
+    {
+      "x": 684,
+      "y": 508
+    },
+    {
+      "x": 831,
+      "y": 583
+    },
+    {
+      "x": 862,
+      "y": 552
+    },
+    {
+      "x": 894,
+      "y": 520
+    },
+    {
+      "x": 315,
+      "y": 53
+    },
+    {
+      "x": 315,
+      "y": 106
+    }
+  ],
+  "boost_pads": [
+    {
+      "x": 784,
+      "y": 472,
+      "angle": 45
+    },
+    {
+      "x": 315,
+      "y": 737,
+      "angle": 270
+    }
+  ],
+  "oil_spills": [
+    {
+      "x": 1320,
+      "y": 597
+    }
+  ]
+}
