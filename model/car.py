@@ -347,6 +347,8 @@ class Car:
         self.fz_ax = self.fz_ay = 0.0
         self.steering_multiplier = self.steering_angle = 0.0
         self.torque_multiplier = self.desired_torque = 0.0
+        self.timer_big_hit = self.timer_slide = self.timer_boost = self.timer_special = 0  #fin des effets d'objets en cours
+        self.special_flag = False
         for tire in self.list_tires:
             tire.rot_speed_tire = 0.0  #sinon la roue relance la voiture
             tire.def_x = tire.def_y = 0.0
