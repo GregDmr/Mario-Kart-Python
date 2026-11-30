@@ -82,13 +82,27 @@ class Car:
         self.timer_boost = 0
         self.timer_special = 0
         self.special_flag = False #True si boost_control ou special_control a imposé les vitesses de cette frame
+
     def get_rect(self) -> pygame.Rect:
-        """Calcule et renvoie le rectangle de collision pour la voiture."""
+        """Calcule et renvoie le rectangle de collision (AABB) englobant pour la voiture."""
+        # Centre de gravité en pixels
         centre_x = round(self.x - sind(self.angle) * self.center_grav_x * ppm)
         centre_y = round(self.y - cosd(self.angle) * self.center_grav_x * ppm)
 
-        rect = pygame.Rect(0, 0, self.car_width * ppm, self.car_height * ppm)
-        rect.center = (centre_x, centre_y)  # On positionne le centre ici !
+        # Dimensions de base en pixels (largeur X, longueur Y à 0°)
+        w_px = self.car_width * ppm
+        h_px = self.car_height * ppm
+
+        # Calcul des dimensions englobantes projetées selon l'angle de la voiture
+        rad = math.radians(self.angle)
+        cos_a = abs(math.cos(rad))
+        sin_a = abs(math.sin(rad))
+
+        rect_w = w_px * cos_a + h_px * sin_a
+        rect_h = w_px * sin_a + h_px * cos_a
+
+        rect = pygame.Rect(0, 0, int(rect_w), int(rect_h))
+        rect.center = (centre_x, centre_y)
         return rect
 
     def calcul_vitesse_abs(self):
