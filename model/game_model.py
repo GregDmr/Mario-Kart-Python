@@ -3,7 +3,7 @@ from model.car import Car
 from model.player import Player
 from model.circuit import Circuit
 from model.road_tile import RoadTile
-from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMenu, texture_path
+from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMenu, KeybindsMenu, texture_path
 from pygame.image import load
 from pygame.transform import scale
 from model.item import Bobomb
@@ -25,11 +25,30 @@ class GameModel:
         # Un menu par état qui en a un
         self.menus: dict[str, Menu] = {
             GameState.MENU: MainMenu(self),
+            GameState.KEYBINDS: KeybindsMenu(self),
             GameState.TRACK_SELECT: TrackMenu(self),
             GameState.CAR_SELECT: CarMenu(self),
             GameState.PAUSE: PauseMenu(self),
             GameState.RESULTS: ResultsMenu(self),
         }
+
+    def is_key_used(self, key: int) -> bool:
+        """Indique si la touche sert déjà à une action de l'un des joueurs"""
+        for player_keys in self.keybinds:
+            for keys in player_keys.values():
+                if key in keys:
+                    return True
+        return False
+
+    def set_key(self, player: int, action: str, key: int) -> None:
+        """Associe une seule touche à l'action du joueur"""
+        self.keybinds[player][action] = [key]
+
+    def reset_keybinds(self) -> None:
+        """Remet les touches par défaut, dans les mêmes dictionnaires (lus par les InputHandler)"""
+        for player_keys, default_keys in zip(self.keybinds, DEFAULT_KEYBINDS):
+            player_keys.clear()
+            player_keys.update({action: list(keys) for action, keys in default_keys.items()})
 
     def current_menu(self):
         """Menu de l'état courant, ou None """

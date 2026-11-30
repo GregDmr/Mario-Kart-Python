@@ -42,6 +42,7 @@ RESPAWN_DURATION = 2 * FPS  #le kart disparaît pendant 2 s
 RESPAWN_FADE = FPS // 2  #durée du fondu de disparition, puis de celui de réapparition
 class GameState:
     MENU = "menu"
+    KEYBINDS = "keybinds"
     TRACK_SELECT = "track_select"
     CAR_SELECT = "car_select"
     LOADING = "loading"
