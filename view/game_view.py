@@ -202,6 +202,10 @@ class GameView:
             surf, rect = player.car.get_rotated_sprite()
             surf.set_alpha(self._kart_alpha(player))  #fondu pendant le retour au point de passage
             self.screen.blit(surf, rect)
+            # Affichage hitbox voiture pour debug
+            if DEBUG:
+                pygame.draw.rect(self.screen, (255, 0, 0), player.car.get_rect(), 1)
+            # Affichage variables physiques pour debug 
             surf_texte = player.car.debug_variables(self.font)
             if DEBUG:
                 self.screen.blit(surf_texte, (10, 10 + 30 * player.index)) #une ligne par joueur
