@@ -4,10 +4,11 @@ from controller.audio_controller import AudioController
 import constants as c
 from model.player import Player
 import math
+from abc import ABC, abstractmethod
 
-class Item:
+class Item(ABC):
     """
-    Classe mère de tous les items présents sur la piste
+    Classe de base abstraite pour tous les objets interactifs sur la piste.
     """
 
     def __init__(self, x: float, y: float, track_size: int = 32, item_size = 16, image_path=None):
@@ -30,12 +31,10 @@ class Item:
         # Durée initiale de rechargement (A changer dans chaque item)
         self.cooldown_delay = 0
 
-    def collision(self, player, audio_controller=None) -> None:
-        """ 
-        Fonction de gestion des collisions.
-        A surcharger obligatoirement dans les sous classes.
-        """
-        raise NotImplementedError(f"La méthode collision doit être implémentée dans {self.__class__.__name__}")
+    @abstractmethod
+    def collision(self, player=None, audio_controller=None) -> None:
+        """ Méthode abstraite : collision à définir pour chaque item."""
+        pass
 
     def update(self, audio_controller= None, circuit=None) -> None:
         """
