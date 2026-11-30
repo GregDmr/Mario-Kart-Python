@@ -19,6 +19,8 @@ class Item:
         # Chargement et redimensionnement du sprite
         raw_img = pygame.image.load(str(image_path)).convert_alpha()
         self.image = pygame.transform.scale(raw_img, (track_size, track_size))
+        self.track_size = track_size
+        self.item_size = item_size
         
         # Création et centrage du rectangle en une seule ligne
         self.rect = self.image.get_rect(center=(int(x), int(y)))
@@ -57,6 +59,8 @@ class Item:
         """
         Méthode déclenchée lors de l'utilisation de l'item depuis l'inventaire.
         À surcharger dans les sous-classes d'items consommables (carapaces, bananes, champignons, etc.).
+        La formule de calcul dépendra de la longueur du kart et de la taille de l'item, en considérant que l'item est carré
+        distance = (longueur_kart / 2) + (taille_item / 2) + marge
         """
         return None
 
@@ -164,10 +168,14 @@ class Fake_ItemBox(Item):
             audio_controller.play_sound(f"{player.character_name}_use_item")
 
         # Calcul des coordonnées ou on va drop le fake itembox
-        dist = 40 # A ajuster plus tard suivant la taille de la voiture
+        car_length = player.car.car_height 
+        marge = 50
+        dist = (car_length / 2) + (self.track_size / 2) + marge
         angle_rad = math.radians(player.car.angle)
-        drop_x = player.car.x - dist * math.sin(angle_rad)
-        drop_y = player.car.y - dist * math.cos(angle_rad)
+        self.dir_x = math.sin(angle_rad)
+        self.dir_y = math.cos(angle_rad)
+        drop_x = player.car.x - dist * self.dir_x
+        drop_y = player.car.y - dist * self.dir_y
         
         # On renvoie l'instance au GameModel
         return Fake_ItemBox(x=drop_x, y=drop_y)
@@ -197,10 +205,14 @@ class Banana(Item):
             audio_controller.play_sound(f"{player.character_name}_use_item")
 
         # Calcul des coordonnées ou on va drop la banane
-        dist = 40
+        car_length = player.car.car_height 
+        marge = 50
+        dist = (car_length / 2) + (self.track_size / 2) + marge
         angle_rad = math.radians(player.car.angle)
-        drop_x = player.car.x - dist * math.sin(angle_rad)
-        drop_y = player.car.y - dist * math.cos(angle_rad)
+        self.dir_x = math.sin(angle_rad)
+        self.dir_y = math.cos(angle_rad)
+        drop_x = player.car.x - dist * self.dir_x
+        drop_y = player.car.y - dist * self.dir_y
 
         # On renvoie l'instance au GameModel
         return Banana(x=drop_x, y=drop_y)
@@ -320,8 +332,10 @@ class GreenShell(Item):
         self.vx = self.dir_x * self.speed
         self.vy = self.dir_y * self.speed
 
-        # Point d'apparition devant le kart 
-        dist = 40
+        # Calcul des coordonnées ou on va faire apparaitre la shell
+        car_length = player.car.car_height 
+        marge = 50
+        dist = (car_length / 2) + (self.track_size / 2) + marge
         self.x = player.car.x + dist * self.dir_x
         self.y = player.car.y + dist * self.dir_y
 
@@ -376,8 +390,10 @@ class BlueShell(Item):
         self.orientation = math.atan2(self.dir.y, self.dir.x)
 
         # Lancement de la shell devant le kart du lanceur
+        marge = 50
+        dist = (player.car.car_height / 2.0) + (self.track_size / 2.0) + 50
         player_pos = pygame.math.Vector2(player.car.x, player.car.y)
-        self.pos = player_pos + self.dir * 60.
+        self.pos = player_pos + self.dir * dist
         self.rect.center = (int(self.pos.x), int(self.pos.y))
 
         # Vitesse initiale prise entre la vitesse
@@ -526,10 +542,14 @@ class Bobomb(Item):
             audio_controller.play_sound(f"{player.character_name}_use_item")
             
         # Calcul des coordonnées ou on va drop la bombe
-        dist = 80
         angle_rad = math.radians(player.car.angle)
-        drop_x = player.car.x - dist * math.sin(angle_rad)
-        drop_y = player.car.y - dist * math.cos(angle_rad)
+        car_length = player.car.car_height 
+        marge = 80
+        dist = (car_length / 2) + (self.track_size / 2) + marge
+        self.dir_x = math.sin(angle_rad)
+        self.dir_y = math.cos(angle_rad)
+        drop_x = player.car.x - dist * self.dir_x
+        drop_y = player.car.y - dist * self.dir_y
             
         # Instanciation bombe
         bomb = Bobomb(x=drop_x, y=drop_y)
