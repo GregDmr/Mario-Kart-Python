@@ -148,7 +148,7 @@ class GameModel:
         list_carpos.clear()
         for player in self.players:
             if player.is_respawning():
-                player.update_respawn()
+                player.update_respawn(audio_controller)
                 continue
             
             player.car.update_position()

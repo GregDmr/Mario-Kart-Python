@@ -247,7 +247,7 @@ class GreenShell(Item):
         self.to_remove = False
 
     def update(self, circuit = None, audio_controller = None):
-        """ Déplacement en ligne droite + rebond sur les murs """
+        """ Déplacement en ligne droite + rebond sur les murs + chute dans le vide (A RAJOUTER) """
         if not self.is_active:
             return
 
@@ -255,6 +255,13 @@ class GreenShell(Item):
         radius = self.size // 2
         # Sert à savoir si la carapace à ricoché à cette frame
         bounce = False
+
+        # Vérification si la shell tombe dans le vide
+        if circuit.is_void(self.x, self.y):
+            self.to_remove = True
+            if audio_controller:
+                audio_controller.play_sound("greenshell_break") # SFX peut être amélioré
+            return
 
         # Axe x
         # On teste le bord suivant x dans la direction ou la caparace avance

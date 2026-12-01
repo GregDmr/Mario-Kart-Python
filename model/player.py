@@ -49,11 +49,13 @@ class Player:
         """Indique si la voiture est en train de disparaître ou de réapparaître"""
         return self.respawn_timer > 0
 
-    def update_respawn(self) -> None:
+    def update_respawn(self, audio_controller=None) -> None:
         """Avance le retour d'une image : la voiture est replacée quand commence le fondu de réapparition"""
         self.respawn_timer -= 1
         if self.respawn_timer == RESPAWN_FADE:
             self.respawn()
+            if audio_controller:
+                audio_controller.play_sound("juge_rescue")
 
     def update_progress(self, circuit: Circuit) -> None:
         """Valide le prochain point de passage, ou la ligne d'arrivée une fois tous les points franchis"""
