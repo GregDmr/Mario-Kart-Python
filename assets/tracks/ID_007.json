@@ -1,0 +1,110 @@
+{
+  "track_name": "Neon_Boulevard",
+  "track_id": "ID_007",
+  "laps": 3,
+  "starting_positions": [
+    {
+      "player_id": 1,
+      "x": 405,
+      "y": 638,
+      "angle": 90
+    },
+    {
+      "player_id": 2,
+      "x": 405,
+      "y": 706,
+      "angle": 90
+    }
+  ],
+  "checkpoints": [
+    {
+      "x": 900,
+      "y": 574,
+      "width": 30,
+      "height": 197,
+      "angle": 90,
+      "respawn_x": 915,
+      "respawn_y": 672
+    },
+    {
+      "x": 1080,
+      "y": 283,
+      "width": 26,
+      "height": 189,
+      "angle": 270,
+      "respawn_x": 1094,
+      "respawn_y": 378
+    },
+    {
+      "x": 761,
+      "y": 283,
+      "width": 27,
+      "height": 189,
+      "angle": 270,
+      "respawn_x": 774,
+      "respawn_y": 378
+    },
+    {
+      "x": 45,
+      "y": 393,
+      "width": 240,
+      "height": 30,
+      "angle": 0,
+      "respawn_x": 172,
+      "respawn_y": 408
+    }
+  ],
+  "finish_line": {
+    "x": 465,
+    "y": 574,
+    "width": 30,
+    "height": 197,
+    "angle": 90,
+    "respawn_x": 480,
+    "respawn_y": 672
+  },
+  "item_boxes": [
+    {
+      "x": 675,
+      "y": 627
+    },
+    {
+      "x": 675,
+      "y": 672
+    },
+    {
+      "x": 675,
+      "y": 718
+    },
+    {
+      "x": 128,
+      "y": 340
+    },
+    {
+      "x": 172,
+      "y": 340
+    },
+    {
+      "x": 218,
+      "y": 340
+    }
+  ],
+  "boost_pads": [
+    {
+      "x": 825,
+      "y": 672,
+      "angle": 270
+    },
+    {
+      "x": 225,
+      "y": 144,
+      "angle": 90
+    }
+  ],
+  "oil_spills": [
+    {
+      "x": 1238,
+      "y": 525
+    }
+  ]
+}

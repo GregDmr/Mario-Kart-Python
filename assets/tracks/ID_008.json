@@ -1,0 +1,123 @@
+{
+  "track_name": "Ruban_Cosmique",
+  "track_id": "ID_008",
+  "laps": 3,
+  "starting_positions": [
+    {
+      "player_id": 1,
+      "x": 382,
+      "y": 672,
+      "angle": 90
+    },
+    {
+      "player_id": 2,
+      "x": 382,
+      "y": 733,
+      "angle": 90
+    }
+  ],
+  "checkpoints": [
+    {
+      "x": 844,
+      "y": 620,
+      "width": 23,
+      "height": 166,
+      "angle": 90,
+      "respawn_x": 855,
+      "respawn_y": 703
+    },
+    {
+      "x": 1233,
+      "y": 456,
+      "width": 165,
+      "height": 23,
+      "angle": 180,
+      "respawn_x": 1316,
+      "respawn_y": 467
+    },
+    {
+      "x": 962,
+      "y": 38,
+      "width": 23,
+      "height": 166,
+      "angle": 270,
+      "respawn_x": 974,
+      "respawn_y": 121
+    },
+    {
+      "x": 510,
+      "y": 342,
+      "width": 165,
+      "height": 22,
+      "angle": 180,
+      "respawn_x": 593,
+      "respawn_y": 353
+    },
+    {
+      "x": 38,
+      "y": 277,
+      "width": 225,
+      "height": 23,
+      "angle": 0,
+      "respawn_x": 150,
+      "respawn_y": 288
+    }
+  ],
+  "finish_line": {
+    "x": 450,
+    "y": 627,
+    "width": 30,
+    "height": 151,
+    "angle": 90,
+    "respawn_x": 465,
+    "respawn_y": 703
+  },
+  "item_boxes": [
+    {
+      "x": 540,
+      "y": 661
+    },
+    {
+      "x": 540,
+      "y": 703
+    },
+    {
+      "x": 540,
+      "y": 744
+    },
+    {
+      "x": 982,
+      "y": 102
+    },
+    {
+      "x": 982,
+      "y": 140
+    },
+    {
+      "x": 131,
+      "y": 227
+    },
+    {
+      "x": 176,
+      "y": 227
+    }
+  ],
+  "boost_pads": [
+    {
+      "x": 1314,
+      "y": 572,
+      "angle": 0
+    },
+    {
+      "x": 593,
+      "y": 391,
+      "angle": 0
+    },
+    {
+      "x": 1088,
+      "y": 121,
+      "angle": 90
+    }
+  ],
+  "oil_spills": []
+}

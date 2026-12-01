@@ -475,7 +475,7 @@ class Car:
 
     def boost(self):
         """ Effet accélération champignon / boostpad"""
-        self.timer_boost = 90
+        self.timer_boost = 70
 
     def boost_control(self, input_dico):
         """ Pendant le boost : vitesse fixe, la direction se contrôle directement avec omegad """
