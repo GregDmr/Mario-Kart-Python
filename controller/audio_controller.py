@@ -1,6 +1,8 @@
 import pygame
 import os
-from constants import GameState
+from constants import GameState, DEBUG
+
+
 
 class AudioController :
 
@@ -39,20 +41,44 @@ class AudioController :
             self.sounds[sound_name].play()
         # Pour débug
         else:
-            print("Son non trouvé")
+            if DEBUG:
+                print("Son non trouvé")
 
     def update_music(self):
 
+        # Musique désactivé
         if not self.music_enabled:
             return
-
+        
+        # Statut actuel du jeu
         current_status = self.acces_status.state
-        if self.current_track != "menu" and current_status == GameState.MENU:
-            self.load_music("menu_music.mp3")
-            self.current_track = "menu"
-        if self.current_track != "racing" and current_status == GameState.RACING:
-            self.load_music("racing_music.mp3")
-            self.current_track = "racing"
+
+        # Musique du menu
+        if current_status in (GameState.MENU, GameState.TRACK_SELECT, GameState.CAR_SELECT, GameState.KEYBINDS):
+            if self.current_track != "menu":
+                self.load_music("menu_music.mp3")
+                self.current_track = "menu"
+
+        # Musique en course
+        elif current_status in (GameState.RACING, GameState.PAUSE):
+            # Récupération du nom du circuit depuis model
+            circuit_name = getattr(self.acces_status.circuit, 'name', 'racing_music')
+            if self.current_track != circuit_name:
+                music_file = f"{circuit_name}.mp3"
+                path = os.path.join("assets/music", music_file)
+
+                # Si la musique spécifique du circuit existe, on la charge, sinon on joue la musique par défaut
+                if os.path.exists(path):
+                    self.load_music(music_file)
+                else:
+                    self.load_music("default_track_music.mp3")
+                self.current_track = circuit_name
+
+        # Musique résultat
+        elif current_status == GameState.RESULTS:
+            if self.current_track != "results":
+                self.load_music("results_music.mp3")
+                self.current_track = "results"
 
     def load_music(self, music_to_load: str):
         path = os.path.join("assets/music", music_to_load)
