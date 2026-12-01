@@ -8,6 +8,8 @@ from controller.audio_controller import AudioController
 
 UP_KEYS = (pygame.K_UP, pygame.K_z)  #Les deux joueurs peuvent naviguer dans les menus
 DOWN_KEYS = (pygame.K_DOWN, pygame.K_s)
+LEFT_KEYS = (pygame.K_LEFT, pygame.K_q)
+RIGHT_KEYS = (pygame.K_RIGHT, pygame.K_d)
 
 
 class GameController:
@@ -88,6 +90,10 @@ class GameController:
             menu.move(-1)
         elif key in DOWN_KEYS:
             menu.move(1)
+        elif key in LEFT_KEYS:
+            menu.move_side(-1)
+        elif key in RIGHT_KEYS:
+            menu.move_side(1)
         elif key == pygame.K_RETURN:
             menu.select()  #Chaque menu fait sa propre action
         elif key == pygame.K_ESCAPE:

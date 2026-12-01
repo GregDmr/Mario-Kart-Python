@@ -13,7 +13,7 @@ MAX_VISIBLE_OPTIONS = 6  #Au-delà, la liste défile
 
 HINTS = {  #Rappel des touches propre à chaque écran
     GameState.MENU: "↑ ↓ : choisir    Entrée : valider    Echap : quitter",
-    GameState.KEYBINDS: "↑ ↓ : choisir    Entrée : modifier    Echap : retour",
+    GameState.KEYBINDS: "↑ ↓ ← → : choisir    Entrée : modifier    Echap : retour",
     GameState.TRACK_SELECT: "↑ ↓ : choisir    Entrée : choisir les personnages    Echap : retour",
     GameState.CAR_SELECT: "↑ ↓ : choisir    Entrée : valider    Echap : retour",
     GameState.PAUSE: "↑ ↓ : choisir    Entrée : valider    Echap : reprendre",
@@ -41,6 +41,8 @@ class GameView:
         elif model.state == GameState.RESULTS:
             self._draw_veil()
             self._draw_results(menu)
+        elif model.state == GameState.KEYBINDS:
+            self._draw_keybinds_menu(menu)
         elif menu is not None:  #Si on est dans un menu (peu importe lequel)
             self._draw_menu(menu)
         elif model.state == GameState.LOADING:
@@ -69,14 +71,7 @@ class GameView:
         first = max(0, min(menu.selected - MAX_VISIBLE_OPTIONS // 2, len(menu.options) - MAX_VISIBLE_OPTIONS))  #Première option affichée : la liste défile pour garder la sélection à l'écran
         visible = menu.options[first:first + MAX_VISIBLE_OPTIONS]
         for i, label in enumerate(visible, start=first):  #enumerate donne l'indice i en plus du texte, pour savoir si c'est l'option sélectionnée
-            rect = pygame.Rect(0, 0, 320, 56)
-            rect.center = (cx, first_y + (i - first) * 72)
-            is_selected = i == menu.selected
-            pygame.draw.rect(self.screen, COLOR_PANEL, rect, border_radius=8)
-            border = COLOR_ACCENT if is_selected else COLOR_PANEL_BORDER
-            pygame.draw.rect(self.screen, border, rect, 3 if is_selected else 2, border_radius=8)  #Avec une épaisseur, draw.rect ne trace que le contour
-            text = self.font.render(label, True, COLOR_ACCENT if is_selected else COLOR_TEXT)
-            self.screen.blit(text, text.get_rect(center=rect.center))
+            self._draw_button(label, (cx, first_y + (i - first) * 72), i == menu.selected)
 
         if first > 0:  #Flèches : il reste des options cachées au-dessus ou en dessous
             pygame.draw.polygon(self.screen, COLOR_HINT, [(cx, first_y - 58), (cx - 14, first_y - 42), (cx + 14, first_y - 42)])
@@ -88,6 +83,31 @@ class GameView:
                 self._draw_preview_panel(preview, menu.options[menu.selected])
             else:  #choix des personnages : icône et statistiques
                 self._draw_car_panel(preview, menu.options[menu.selected], menu.stats())
+
+    def _draw_button(self, label: str, center: tuple[int, int], is_selected: bool, size: tuple[int, int] = (320, 56)):
+        """Bouton d'option, encadré en jaune s'il est sélectionné"""
+        rect = pygame.Rect((0, 0), size)
+        rect.center = center
+        pygame.draw.rect(self.screen, COLOR_PANEL, rect, border_radius=8)
+        border = COLOR_ACCENT if is_selected else COLOR_PANEL_BORDER
+        pygame.draw.rect(self.screen, border, rect, 3 if is_selected else 2, border_radius=8)  #Avec une épaisseur, draw.rect ne trace que le contour
+        text = self.font.render(label, True, COLOR_ACCENT if is_selected else COLOR_TEXT)
+        self.screen.blit(text, text.get_rect(center=rect.center))
+
+    def _draw_keybinds_menu(self, menu: Menu):
+        """Menu des commandes : touches du joueur 1 à gauche, du joueur 2 à droite, Réinitialiser et Retour en bas"""
+        title = self.title_font.render(menu.title, True, COLOR_ACCENT)
+        self.screen.blit(title, title.get_rect(center=(WINDOW_WIDTH // 2, 120)))
+
+        for column in range(2):
+            cx = WINDOW_WIDTH // 2 + (column * 2 - 1) * 340  #340 px à gauche puis à droite du centre
+            header = self.name_font.render(f"Joueur {column + 1}", True, COLOR_TEXT)
+            self.screen.blit(header, header.get_rect(center=(cx, 215)))
+            for row in range(menu.rows):
+                index = column * menu.rows + row
+                self._draw_button(menu.options[index], (cx, 270 + row * 56), index == menu.selected, (360, 46))
+            index = len(menu.entries) + column  #Réinitialiser sous le joueur 1, Retour sous le joueur 2
+            self._draw_button(menu.options[index], (WINDOW_WIDTH // 2 + (column * 2 - 1) * 170, 670), index == menu.selected)
 
         if menu.message:
             message = self.font.render(menu.message, True, COLOR_ACCENT)
