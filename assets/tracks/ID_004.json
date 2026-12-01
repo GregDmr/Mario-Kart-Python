@@ -5,14 +5,14 @@
   "starting_positions": [
     {
       "player_id": 1,
-      "x": 578,
-      "y": 597,
+      "x": 468,
+      "y": 713,
       "angle": 135
     },
     {
       "player_id": 2,
-      "x": 488,
-      "y": 597,
+      "x": 420,
+      "y": 664,
       "angle": 135
     }
   ],
@@ -53,15 +53,16 @@
       "respawn_x": 124,
       "respawn_y": 446
     }
+
   ],
   "finish_line": {
-    "x": 484,
-    "y": 518,
-    "width": 232,
-    "height": 30,
+    "x": 428,
+    "y": 550,
+    "width": 150,
+    "height": 140,
     "angle": 135,
-    "respawn_x": 600,
-    "respawn_y": 533
+    "respawn_x": 503,
+    "respawn_y": 620
   },
   "item_boxes": [
     {

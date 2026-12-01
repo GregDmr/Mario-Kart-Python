@@ -27,19 +27,10 @@
       "respawn_y": 340
     },
     {
-      "x": 600,
-      "y": 276,
-      "width": 210,
-      "height": 30,
-      "angle": 0,
-      "respawn_x": 705,
-      "respawn_y": 291
-    },
-    {
       "x": 548,
-      "y": 355,
+      "y": 0,
       "width": 30,
-      "height": 219,
+      "height": 572,
       "angle": 270,
       "respawn_x": 563,
       "respawn_y": 468
