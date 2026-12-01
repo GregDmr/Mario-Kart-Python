@@ -83,6 +83,7 @@ class Car:
         self.timer_boost = 0
         self.timer_special = 0
         self.special_flag = False #True si boost_control ou special_control a imposé les vitesses de cette frame
+        self.timer_collision_sound = 0 # Permet de ne pas joueur le sfx à chaque frame
 
     @property
     def is_invincible(self) -> bool:
@@ -200,13 +201,21 @@ class Car:
                     
     def update_position(self) -> None:
         """ Met à jour la position de la voiture en fonction de sa vitesse"""
+
+        dt = 1 / c.FPS
+
+        # Décrémentation du cooldown sonore
+        if self.timer_collision_sound > 0:
+            self.timer_collision_sound -= dt
+            if self.timer_collision_sound < 0:
+                self.timer_collision_sound = 0.0
+
         self.tire_mark_list = [m for m in self.tire_mark_list if m.lifespan > 0] #itere dans la liste, mais ne valide pas la classe si lifespan =0 ou moins
         if self.special_flag:
             self.special_flag = False #les vitesses viennent de boost_control ou special_control, pas de la physique
         else:
             accels = self.compute_accelerations()
             self.compute_speeds(accels)
-        dt = 1 / c.FPS
         
         #colisions objets :
         if self.timer_big_hit>0:

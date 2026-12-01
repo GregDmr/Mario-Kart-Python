@@ -116,7 +116,7 @@ class ItemBox(Item):
         if player.item is None:
             available_items = [Mushroom, Fake_ItemBox, Banana, GreenShell, BlueShell, Star, Bobomb]
             # Choix équiprobable entre les items de la liste (A MODIFIER)
-            item_class = random.choice(available_items)
+            item_class = Star #random.choice(available_items)
             # Attribution de l'item au joueur
             player.item = item_class()
 

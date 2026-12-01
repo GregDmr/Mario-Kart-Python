@@ -165,8 +165,37 @@ class GameModel:
             normal_vect = self.normal_vect(list_carpos, car_dist)
             car_a = self.players[0].car
             car_b = self.players[1].car
-            car_a.car_colision(normal_vect, car_b.mass)
-            car_b.car_colision((-normal_vect[0], -normal_vect[1]), car_a.mass)
+            
+            # Si un des deux joueur est sous étoile
+            if car_a.is_invincible and not car_b.is_invincible:
+                car_b.big_hit()
+                if audio_controller and car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
+                    audio_controller.play_sound("star_hit")
+                    audio_controller.play_sound(f"{self.players[1].character_name}_damage")
+                    car_a.timer_collision_sound = 0.3  # Durée d'attente avant de rejouer le son
+                    car_b.timer_collision_sound = 0.3
+
+            elif car_b.is_invincible and not car_a.is_invincible:
+                car_a.big_hit()
+                if audio_controller and car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
+                    audio_controller.play_sound("star_hit")
+                    audio_controller.play_sound(f"{self.players[0].character_name}_damage")
+                    car_a.timer_collision_sound = 0.3  # Durée d'attente avant de rejouer le son
+                    car_b.timer_collision_sound = 0.3
+
+            # Deux voitures sous étoiles ou sans effet 
+            else:
+                car_a.car_colision(normal_vect, car_b.mass)
+                car_b.car_colision((-normal_vect[0], -normal_vect[1]), car_a.mass)
+                if audio_controller and car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
+                    # Si les deux voitures sont sous étoiles on mets
+                    if car_a.is_invincible and car_b.is_invincible:
+                        audio_controller.play_sound("star_hit")
+                    else:
+                        audio_controller.play_sound("car_collision")
+                    car_a.timer_collision_sound = 0.3  # Durée d'attente avant de rejouer le son
+                    car_b.timer_collision_sound = 0.3
+
         # Gestion des objets (réapparition + collisions + objets drop au sol)
         for item in self.items:
             # Mise à jour des items (décrémentations des cooldowns + gestion spécifique)
