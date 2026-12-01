@@ -30,6 +30,9 @@ class Menu(ABC):
         """Déplacement du curseur dans la liste d'options du menu"""
         self.selected = (self.selected + delta) % len(self.options)  #On fait ça pour gérer le bouclage : quand on arrive à la dernière option, continuer refait passer sur la première
 
+    def move_side(self, delta: int):
+        """Déplacement du curseur vers la gauche ou la droite, aucun par défaut"""
+
     @abstractmethod
     def select(self):
         """ Action de la touche Entrée """
@@ -79,6 +82,9 @@ class KeybindsMenu(Menu):
     def __init__(self, game_model):
         """Crée une ligne par action de chaque joueur, puis Réinitialiser et Retour"""
         self.entries = [(player, action) for player, player_keys in enumerate(game_model.keybinds) for action in player_keys]  #(joueur, action) de chaque ligne
+        self.rows = len(game_model.keybinds[0])  #lignes d'actions par colonne, une colonne par joueur
+        self.row = 0  #ligne du curseur : une action, ou self.rows pour la ligne Réinitialiser / Retour
+        self.column = 0  #colonne du curseur : joueur 1 (0) ou joueur 2 (1)
         super().__init__(game_model, [])
         self.refresh_options()
 
@@ -87,8 +93,25 @@ class KeybindsMenu(Menu):
         self.options = []
         for player, action in self.entries:
             keys = " / ".join(pygame.key.name(key) for key in self.game_model.keybinds[player][action])
-            self.options.append(f"J{player + 1} {ACTION_LABELS[action]} : {keys}")
+            self.options.append(f"{ACTION_LABELS[action]} : {keys}")
         self.options += ["Réinitialiser", "Retour"]
+
+    def move(self, delta: int):
+        """Monte ou descend dans la colonne, la dernière ligne étant Réinitialiser / Retour"""
+        self.row = (self.row + delta) % (self.rows + 1)
+        self.update_selected()
+
+    def move_side(self, delta: int):
+        """Passe d'une colonne à l'autre (joueur 1, joueur 2 ; Réinitialiser, Retour)"""
+        self.column = (self.column + delta) % 2
+        self.update_selected()
+
+    def update_selected(self):
+        """Calcule l'option sélectionnée à partir de la ligne et de la colonne du curseur"""
+        if self.row < self.rows:
+            self.selected = self.column * self.rows + self.row
+        else:
+            self.selected = len(self.entries) + self.column
 
     def select(self):
         """Attend la nouvelle touche de la ligne choisie, ou réinitialise, ou revient au menu principal"""
