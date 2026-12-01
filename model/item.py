@@ -114,9 +114,10 @@ class ItemBox(Item):
     def give_random_item(self, player):
         """ Gestion du don d'objet au joueur"""
         if player.item is None:
-            available_items = [Mushroom, Fake_ItemBox, Banana, GreenShell, BlueShell, Star, Bobomb]
-            # Choix équiprobable entre les items de la liste (A MODIFIER)
-            item_class = Star #random.choice(available_items)
+            available_items = [Banana, Fake_ItemBox, GreenShell, Bobomb, Mushroom, BlueShell, Star] # Classé du plus probable au moins probable
+            probas_items =    [20,     10,           18,         18,      18,      10,        6]    # Probabilité associée à chaque item 
+            # Tirage d'un seul item (k=1) avec proba associée ([0] car on récupère le premier élément de la liste (qui est de longueur k))
+            item_class = random.choices(available_items, weights=probas_items, k=1)[0]
             # Attribution de l'item au joueur
             player.item = item_class()
 
