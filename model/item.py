@@ -635,7 +635,7 @@ class BoostPad(Item):
         if angle != 0:
             self.image = pygame.transform.rotate(self.image, angle)
 
-        self.cooldown_delay = 5.0  # Durée d'attente entre deux activations de la collision
+        self.cooldown_delay = 1.0  # Durée d'attente entre deux activations de la collision
 
     def collision(self, player=None, audio_controller = None):
         """

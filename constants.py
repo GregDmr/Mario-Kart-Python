@@ -2,7 +2,7 @@ import pygame
 from pathlib import Path
 
 FPS = 60
-DEBUG = True
+DEBUG = False
 
 TILE_SIZE = 1
 GRID_COLS = 120*12
