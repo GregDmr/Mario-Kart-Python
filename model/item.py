@@ -553,6 +553,15 @@ class Bobomb(Item):
         # On recalcule la hitbox pygame
         self.rect.center = (int(self.x), int(self.y))
 
+        # Gestion de l'interaction avec le circuit
+        # Gestion du vide : on fait disparaitre la bombe
+        if circuit.is_void(self.x, self.y):
+            self.to_remove = True
+            return
+        # Gestion collision mur : on fait exploser la bombe
+        if circuit.is_wall(self.x, self.y):
+            self.explosion(audio_controller)
+
     def collision(self, player, audio_controller=None):
         # Si le joueur est sous étoile
         if player.car.is_invincible:
