@@ -496,6 +496,9 @@ class Car:
             if tile.road_type == 2 :
                 self.vx = -7.5
         self.timer_boost -= 1
+        downslope_trigger = 10
+        if self.timer_boost<=downslope_trigger :
+            self.vx = boost_speed_max - (downslope_trigger-self.timer_boost)
         if self.timer_boost == 0 :
             self.vx = max(self.vx, 0) #au cas ou la colision est sur la frame de contact, eviter un boost en arriere
         self.special_flag = True
