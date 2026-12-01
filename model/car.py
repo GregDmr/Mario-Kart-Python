@@ -84,6 +84,11 @@ class Car:
         self.timer_special = 0
         self.special_flag = False #True si boost_control ou special_control a imposé les vitesses de cette frame
 
+    @property
+    def is_invincible(self) -> bool:
+        """ Renvoie True quand l'étoile est active"""
+        return self.timer_special > 0
+
     def get_rect(self) -> pygame.Rect:
         """Calcule et renvoie le rectangle de collision (AABB) englobant pour la voiture."""
         # Centre de gravité en pixels

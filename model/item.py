@@ -150,6 +150,14 @@ class Fake_ItemBox(Item):
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
 
     def collision(self, player, audio_controller=None):
+        
+        # Si le joueur est sous étoile
+        if player.car.is_invincible:
+            self.to_remove=True
+            if audio_controller:
+                audio_controller.play_sound("collision_item_while_star")
+            return 
+
         # Activation de l'effet sur la voiture du joueur
         player.car.big_hit()
 
@@ -187,6 +195,14 @@ class Banana(Item):
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
 
     def collision(self, player, audio_controller=None):
+
+        # Si le joueur est sous étoile
+        if player.car.is_invincible:
+            self.to_remove=True
+            if audio_controller:
+                audio_controller.play_sound("collision_item_while_star")
+            return 
+
         # Activation de l'effet sur la voiture du joueur
         player.car.slide()
         
@@ -308,8 +324,16 @@ class GreenShell(Item):
 
 
     def collision(self, player, audio_controller=None):
+        # Est toujours censé être active (a retirer ou laisser pour la sécurité ?)
         if not self.is_active:
             return
+
+        # Si le joueur est sous étoile
+        if player.car.is_invincible:
+            self.to_remove=True
+            if audio_controller:
+                audio_controller.play_sound("collision_item_while_star")
+            return 
 
         # Effet sur le joueur touché
         player.car.big_hit()
@@ -438,6 +462,13 @@ class BlueShell(Item):
 
     def collision(self, player, audio_controller=None):
         """ Collision blue shell et joueur. Le lanceur peut etre touché"""
+        # Si le joueur est sous étoile
+        if player.car.is_invincible:
+            self.to_remove=True
+            if audio_controller:
+                audio_controller.play_sound("collision_item_while_star")
+            return 
+        
         # Effet sur le joueur touché
         player.car.big_hit()
 
@@ -522,6 +553,13 @@ class Bobomb(Item):
         self.rect.center = (int(self.x), int(self.y))
 
     def collision(self, player, audio_controller=None):
+        # Si le joueur est sous étoile
+        if player.car.is_invincible:
+            if audio_controller:
+                audio_controller.play_sound("collision_item_while_star")
+            self.explosion(audio_controller)
+            return 
+
         # Explosion de la bombe
         self.explosion(audio_controller, player)
         # Activation de l'effet sur la voiture du joueur
@@ -623,6 +661,13 @@ class OilSpill(Item):
         # Si l'item en cooldown, on l'ignore
         if self.timer > 0:
             return
+
+        # Si le joueur est sous étoile
+        if player.car.is_invincible:
+            if audio_controller:
+                audio_controller.play_sound("collision_item_while_star")
+                audio_controller.play_sound("drive_oil")
+            return 
         
         if audio_controller:
             audio_controller.play_sound("drive_oil")
