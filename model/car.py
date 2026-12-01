@@ -498,8 +498,9 @@ class Car:
         wall_detect_coord = [cornerFR, cornerFL]
         for corner in wall_detect_coord :
             tile =self.circuit.get_tile_at_pixel(corner[0],corner[1])
-            if tile.road_type == 2 :
-                self.vx = -7.5
+            if tile is not None:
+                if tile.road_type == 2 :
+                    self.vx = -7.5
         self.timer_boost -= 1
         downslope_trigger = 10
         if self.timer_boost<=downslope_trigger :
