@@ -130,9 +130,11 @@ class GameModel:
         return math.hypot(x1 - x2, y1 - y2)
 
     def normal_vect(self, list_carpos: list,distance) -> float | None:
-            """vecteur normal entre deux voitures"""
+            """vecteur normal entre deux voitures. Ajout sécurité division par zero """
             (x1, y1), (x2, y2) = list_carpos
-            return ((x1 - x2)/distance, (y1 - y2)/distance)
+            eps = 1e-6
+            safe_dist = distance if distance > eps else eps
+            return ((x1 - x2)/safe_dist, (y1 - y2)/safe_dist)
 
     def update(self, audio_controller=None) -> None:
         """ Fonction de mise à jour du jeu pendant la course """
