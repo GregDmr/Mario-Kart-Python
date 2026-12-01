@@ -1,0 +1,135 @@
+{
+  "track_name": "Circuit_Casino",
+  "track_id": "ID_005",
+  "laps": 3,
+  "starting_positions": [
+    {
+      "player_id": 1,
+      "x": 664,
+      "y": 659,
+      "angle": 90
+    },
+    {
+      "player_id": 2,
+      "x": 664,
+      "y": 740,
+      "angle": 90
+    }
+  ],
+  "checkpoints": [
+    {
+      "x": 1159,
+      "y": 442,
+      "width": 236,
+      "height": 30,
+      "angle": 180,
+      "respawn_x": 1268,
+      "respawn_y": 457
+    },
+    {
+      "x": 1001,
+      "y": 76,
+      "width": 30,
+      "height": 205,
+      "angle": 270,
+      "respawn_x": 1016,
+      "respawn_y": 181
+    },
+    {
+      "x": 559,
+      "y": 372,
+      "width": 30,
+      "height": 183,
+      "angle": 270,
+      "respawn_x": 574,
+      "respawn_y": 472
+    },
+    {
+      "x": 334,
+      "y": 306,
+      "width": 184,
+      "height": 30,
+      "angle": 180,
+      "respawn_x": 424,
+      "respawn_y": 321
+    },
+    {
+      "x": 30,
+      "y": 329,
+      "width": 229,
+      "height": 30,
+      "angle": 0,
+      "respawn_x": 158,
+      "respawn_y": 344
+    }
+  ],
+  "finish_line": {
+    "x": 688,
+    "y": 620,
+    "width": 36,
+    "height": 162,
+    "angle": 90,
+    "respawn_x": 706,
+    "respawn_y": 661
+  },
+  "item_boxes": [
+    {
+      "x": 862,
+      "y": 657
+    },
+    {
+      "x": 862,
+      "y": 699
+    },
+    {
+      "x": 862,
+      "y": 740
+    },
+    {
+      "x": 1088,
+      "y": 144
+    },
+    {
+      "x": 1088,
+      "y": 181
+    },
+    {
+      "x": 1088,
+      "y": 219
+    },
+    {
+      "x": 394,
+      "y": 227
+    },
+    {
+      "x": 458,
+      "y": 227
+    },
+    {
+      "x": 165,
+      "y": 499
+    },
+    {
+      "x": 221,
+      "y": 499
+    }
+  ],
+  "boost_pads": [
+    {
+      "x": 1200,
+      "y": 170,
+      "angle": 90
+    },
+    {
+      "x": 158,
+      "y": 227,
+      "angle": 180
+    }
+  ],
+  "oil_spills": [
+    {
+      "x": 1275,
+      "y": 559
+    }
+  ]
+}
