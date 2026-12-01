@@ -61,8 +61,7 @@ class Circuit:
     
     def read_checkpoint(self, data: dict) -> Checkpoint:
         """Crée un Checkpoint à partir de sa description dans le JSON"""
-        return Checkpoint(data["x"], data["y"], data["width"], data["height"], data["angle"],
-                          data["respawn_x"], data["respawn_y"])
+        return Checkpoint(data["x"], data["y"], data["width"], data["height"], data["angle"], data["respawn_x"], data["respawn_y"])
 
     def get_tile(self, col: int, row: int) -> RoadTile | None:
         """ Récupération d'une tuile, va servir à déterminer l'interaction voiture / sol """

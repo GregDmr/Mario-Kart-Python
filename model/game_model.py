@@ -154,7 +154,7 @@ class GameModel:
             player.car.update_position()
             list_carpos.append((player.car.x,player.car.y))
             if self.circuit.is_void(player.car.x, player.car.y):  #chute dans le vide ou sortie de la carte
-                player.start_respawn()
+                player.start_respawn(audio_controller)
             player.update_progress(self.circuit)
             if player.laps >= self.circuit.laps:
                 self.finish_race(player, audio_controller)
@@ -191,9 +191,9 @@ class GameModel:
         if audio_controller:
             audio_controller.play_sound("finish_race")
 
-    def respawn(self, player_index: int) -> None:
+    def respawn(self, player_index: int, audio_controller=None) -> None:
         """Lance le retour de la voiture du joueur au dernier point de passage qu'il a franchi"""
-        self.players[player_index].start_respawn()
+        self.players[player_index].start_respawn(audio_controller)
 
     def use_item(self, player_index: int, audio_controller=None) -> None:
         """ Le joueur utilise son objet (à compléter avec les objets) """

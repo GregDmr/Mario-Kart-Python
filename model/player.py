@@ -37,11 +37,13 @@ class Player:
         x, y, angle = self.respawn_point
         self.car.reset(x, y, angle)
 
-    def start_respawn(self) -> None:
+    def start_respawn(self, audio_controller=None) -> None:
         """Arrête la voiture sur place et lance sa disparition avant le retour au dernier point de passage"""
         if self.respawn_timer == 0:  #un retour déjà en cours n'est pas relancé
             self.car.reset(self.car.x, self.car.y, self.car.angle)
             self.respawn_timer = RESPAWN_DURATION
+            if audio_controller:
+                audio_controller.play_sound(f"{self.character_name}_damage")
 
     def is_respawning(self) -> bool:
         """Indique si la voiture est en train de disparaître ou de réapparaître"""
