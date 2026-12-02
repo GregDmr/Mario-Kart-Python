@@ -25,6 +25,7 @@ class Menu(ABC):
         self.game_model = game_model  #Modèle sur lequel agit le menu (pour changer d'état, lancer la course...)
         self.options = options  #Textes affichés sur les boutons
         self.selected = 0  #On commence dans la liste de choix au premier, donc 0 de la liste
+        self.audio_controller = game_model.audio_controller
 
     def move(self, delta: int):
         """Déplacement du curseur dans la liste d'options du menu"""
@@ -63,6 +64,7 @@ class MainMenu(Menu):
         """Lance l'action de l'option choisie : jouer, commandes ou quitter"""
         if self.selected == 0:  #Option "Jouer"
             self.game_model.change_state(GameState.TRACK_SELECT)
+            self.audio_controller.play_sound("select_map")
         elif self.selected == 1:  #Option "Commandes"
             self.game_model.change_state(GameState.KEYBINDS)
         else:  #Option "Quitter" : le modèle ne ferme pas le jeu lui-même, il passe en QUIT et le contrôleur s'en charge

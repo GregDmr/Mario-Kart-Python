@@ -8,6 +8,8 @@ from pygame.image import load
 from pygame.transform import scale
 from model.item import Bobomb
 import math
+from controller.audio_controller import AudioController
+
 class GameModel:
     """ Représentation du modèle global du jeu """
     def __init__(self):
@@ -22,6 +24,7 @@ class GameModel:
         self.pending_track: str | None = None  #Circuit choisi, chargé pendant l'écran de chargement
         self.chosen_cars: list[int] = [1, 3]  #Indice de la voiture de chaque joueur (listes de constants.py)
         self.countdown: int = 0  #images restantes avant le départ ; négatif tant que le « GO » reste affiché
+        self.audio_controller = AudioController(self)
 
         # Un menu par état qui en a un
         self.menus: dict[str, Menu] = {
