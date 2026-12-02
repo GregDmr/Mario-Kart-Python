@@ -74,6 +74,12 @@ class AudioController :
                     self.load_music("default_track_music.mp3")
                 self.current_track = circuit_name
 
+        # Musique de la vidéo d'introduction
+        elif current_status == GameState.INTRO:
+            if self.current_track != "intro":
+                self.load_music("intro.ogg")
+                self.current_track = "intro"
+
         # Musique résultat
         elif current_status == GameState.RESULTS:
             if self.current_track != "results":

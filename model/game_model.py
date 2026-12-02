@@ -1,4 +1,4 @@
-from constants import GameState, GRID_ROWS, GRID_COLS,WINDOW_HEIGHT,WINDOW_WIDTH, DEFAULT_KEYBINDS, CHARACTER_NAMES
+from constants import GameState, GRID_ROWS, GRID_COLS,WINDOW_HEIGHT,WINDOW_WIDTH, DEFAULT_KEYBINDS, CHARACTER_NAMES, COUNTDOWN_DURATION, GO_DURATION
 from model.car import Car
 from model.player import Player
 from model.circuit import Circuit
@@ -21,6 +21,7 @@ class GameModel:
         self.items = [] # Liste des items présents sur la piste
         self.pending_track: str | None = None  #Circuit choisi, chargé pendant l'écran de chargement
         self.chosen_cars: list[int] = [1, 3]  #Indice de la voiture de chaque joueur (listes de constants.py)
+        self.countdown: int = 0  #images restantes avant le départ ; négatif tant que le « GO » reste affiché
 
         # Un menu par état qui en a un
         self.menus: dict[str, Menu] = {
@@ -70,6 +71,7 @@ class GameModel:
     def start_race(self):
         """Charge le circuit retenu et lance la course"""
         self.load_circuit(self.pending_track)
+        self.countdown = COUNTDOWN_DURATION
         self.change_state(GameState.RACING)
 
     def restart_race(self):
@@ -78,6 +80,7 @@ class GameModel:
         self.items = list(self.circuit.items)
         for item in self.items:
             item.is_active = True
+        self.countdown = COUNTDOWN_DURATION
         self.change_state(GameState.RACING)
 
     def load_circuit(self, json_track_path: str) -> None:
@@ -141,6 +144,11 @@ class GameModel:
 
         # Sécurité si le jeu n'est pas en cours de course ou si aucun circuit n'est chargé
         if self.state != GameState.RACING or self.circuit is None:
+            return
+
+        if self.countdown > -GO_DURATION:
+            self.countdown -= 1
+        if self.countdown > 0:  #départ pas encore donné : les voitures restent sur la grille
             return
 
         # Mise à jour de la position de la voiture et de ses propriétés internes
@@ -222,6 +230,8 @@ class GameModel:
 
     def respawn(self, player_index: int, audio_controller=None) -> None:
         """Lance le retour de la voiture du joueur au dernier point de passage qu'il a franchi"""
+        if self.countdown > 0:  #pas de retour avant le départ
+            return
         self.players[player_index].start_respawn(audio_controller)
 
     def use_item(self, player_index: int, audio_controller=None) -> None:
