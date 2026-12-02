@@ -73,7 +73,7 @@ Déposer la carte des terrains `xx_nom.png` dans `assets/tracks/` (et, si besoin
 .
 ├── main.py                  # Point d'entrée : initialise pygame et lance le contrôleur
 ├── constants.py             # Constantes partagées (fenêtre, FPS, tuiles, couleurs, états du jeu)
-├── requirements.txt         # Dépendances Python (pygame, pytest)
+├── requirements.txt         # Dépendances Python (pygame, opencv)
 ├── model/                   # MODÈLE : état et logique du jeu, sans affichage
 │   ├── car.py               #   Voiture (position, vitesse, rotation)
 │   ├── circuit.py           #   Circuit (grille de tuiles)

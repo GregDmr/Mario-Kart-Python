@@ -43,6 +43,7 @@ RESPAWN_FADE = FPS // 2  #durée du fondu de disparition, puis de celui de réap
 COUNTDOWN_DURATION = 3 * FPS  #décompte du départ : une seconde par chiffre
 GO_DURATION = FPS  #durée d'affichage du « GO », une fois la course lancée
 class GameState:
+    """États possibles du jeu, un par écran"""
     MENU = "menu"
     INTRO = "intro"
     KEYBINDS = "keybinds"
@@ -57,12 +58,8 @@ class GameState:
 
 # --- Couleurs UI ---
 COLOR_BG = (15, 15, 25)
-COLOR_TEXT = (240, 240, 240)
-COLOR_ACCENT = (255, 200, 0)
-COLOR_PANEL = (30, 30, 50)
 COLOR_PANEL_BORDER = (60, 60, 100)
 COLOR_HINT = (150, 150, 170)
-COLOR_HUD = (255, 0, 0)
 
 #Charactéristiques des voitures : [voiture test jaune, DK, WL, YO, RK, PE, BW]
 #voiture test = petite sportive, karts = karts haut de gamme (rapport poids/puissance élevé, CG bas, empattement court)

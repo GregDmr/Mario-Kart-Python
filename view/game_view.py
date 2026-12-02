@@ -42,8 +42,10 @@ TEXT_HINT = (176, 176, 204)
 TEXT_OUTLINE = (10, 8, 14)
 
 class GameView:
+    """Vue : dessine les menus, le chargement, la course et la vidéo d'introduction"""
 
     def __init__(self, screen: pygame.Surface):
+        """Garde l'écran et charge les polices de l'interface"""
         self.screen = screen
         self.font = pygame.font.SysFont("Arial", 24)  #Police des informations de debug
         font_path = os.path.join(UI_DIRECTORY, "police.ttf")
@@ -54,6 +56,7 @@ class GameView:
         self.intro_finished = False  #Vrai quand la vidéo d'introduction a été lue jusqu'au bout
 
     def draw(self, model: GameModel) -> None:
+        """Dessine l'écran qui correspond à l'état du jeu"""
         self.screen.fill(COLOR_BG)
         if model.state in (GameState.RACING, GameState.PAUSE, GameState.RESULTS):  #En pause, la course reste affichée, figée
             self._draw_racing(model)
@@ -262,6 +265,7 @@ class GameView:
             self.screen.blit(self._image("jauge_pleine.png"), (bar_x, y + 36), filled)  #seule la partie gauche de la jauge pleine est dessinée
 
     def _draw_racing(self, model: GameModel) -> None:
+        """Dessine la course : circuit, objets, traces de pneus, karts et HUD"""
 
         self.screen.blit(model.circuit_texture_render,(0,0))
         
