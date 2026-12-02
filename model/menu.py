@@ -53,12 +53,14 @@ class Menu(ABC):
 class MainMenu(Menu):
     """Menu principal : jouer, changer les commandes ou quitter"""
 
-    title = "Jeu de course 2D"
+    title = "Mafia Kart VI"
 
     def __init__(self, game_model):
+        """Crée le menu avec ses trois options"""
         super().__init__(game_model, ["Jouer", "Commandes", "Quitter"])  #Appelle le constructeur de Menu avec les options de ce menu
 
     def select(self):
+        """Lance l'action de l'option choisie : jouer, commandes ou quitter"""
         if self.selected == 0:  #Option "Jouer"
             self.game_model.change_state(GameState.TRACK_SELECT)
         elif self.selected == 1:  #Option "Commandes"
@@ -67,6 +69,7 @@ class MainMenu(Menu):
             self.game_model.change_state(GameState.QUIT)
 
     def back(self):
+        """Quitte le jeu"""
         self.game_model.change_state(GameState.QUIT)  #Echap dans le menu principal quitte le jeu
 
 
@@ -149,6 +152,7 @@ class TrackMenu(Menu):
     title = "Choix du circuit"
 
     def __init__(self, game_model):
+        """Liste les circuits du dossier des circuits et affiche leurs noms"""
         # On liste uniquement les fichiers JSON 
         json_names = sorted(n for n in os.listdir(PATH_TRACKS) if n.lower().endswith(".json"))
         self.tracks = [os.path.join(PATH_TRACKS, n) for n in json_names]
@@ -164,10 +168,12 @@ class TrackMenu(Menu):
         super().__init__(game_model, display_names)
 
     def select(self):
+        """Prépare la course sur le circuit choisi"""
         # Transmet le chemin du JSON sélectionné au GameModel
         self.game_model.prepare_race(self.tracks[self.selected])
 
     def back(self):
+        """Revient au menu principal"""
         self.game_model.change_state(GameState.MENU)
 
     def preview_path(self):
@@ -188,6 +194,7 @@ class CarMenu(Menu):
     """Choix du personnage de chaque joueur, l'un après l'autre"""
 
     def __init__(self, game_model):
+        """Crée la liste des personnages et commence par le joueur 1"""
         super().__init__(game_model, [CHARACTER_NAMES[car] for car in SELECTABLE_CARS])
         self.set_player(0)
 
@@ -227,9 +234,11 @@ class PauseMenu(Menu):
     title = "Pause"
 
     def __init__(self, game_model):
+        """Crée le menu avec ses trois options"""
         super().__init__(game_model, ["Reprendre", "Recommencer", "Menu principal"])
 
     def select(self):
+        """Reprend la course, la recommence ou revient au menu principal"""
         if self.selected == 0:  #Option "Reprendre" : la course repart là où elle était
             self.game_model.change_state(GameState.RACING)
         elif self.selected == 1:  #Option "Recommencer" : mêmes voitures, même circuit
@@ -238,6 +247,7 @@ class PauseMenu(Menu):
             self.game_model.change_state(GameState.MENU)
 
     def back(self):
+        """Reprend la course"""
         self.game_model.change_state(GameState.RACING)  #Echap en pause reprend la course
 
 
@@ -247,10 +257,13 @@ class ResultsMenu(Menu):
     title = "Course terminée"  #remplacé par le nom du vainqueur à la fin de la course
 
     def __init__(self, game_model):
+        """Crée le menu avec sa seule option"""
         super().__init__(game_model, ["Menu principal"])
 
     def select(self):
+        """Revient au menu principal"""
         self.game_model.change_state(GameState.MENU)
 
     def back(self):
+        """Revient au menu principal"""
         self.game_model.change_state(GameState.MENU)

@@ -13,8 +13,7 @@ from model.menu import Menu
 MAX_VISIBLE_OPTIONS = 6  #Au-delà, la liste défile
 
 HINTS = {  #Rappel des touches propre à chaque écran
-    GameState.MENU: "↑ ↓ : choisir    Entrée : valider    Echap : quitter",
-    GameState.INTRO: "Une touche : revenir au menu",
+    GameState.MENU: "↑ ↓ : choisir    Entrée : valider    Echap : quitter    T : introduction",
     GameState.KEYBINDS: "↑ ↓ ← → : choisir    Entrée : modifier    Echap : retour",
     GameState.TRACK_SELECT: "↑ ↓ : choisir    Entrée : choisir les personnages    Echap : retour",
     GameState.CAR_SELECT: "↑ ↓ : choisir    Entrée : valider    Echap : retour",
@@ -23,7 +22,7 @@ HINTS = {  #Rappel des touches propre à chaque écran
 }
 
 TITLE_IMAGES = {  #Titres déjà dessinés, retrouvés par leur texte
-    "Jeu de course 2D": "logo.png",
+    "Mafia Kart VI": "logo.png",
     "Commandes": "titres/commandes.png",
     "Choix du circuit": "titres/choix_du_circuit.png",
     "Joueur 1 : choix du personnage": "titres/joueur_1_choix_du_personnage.png",
@@ -42,8 +41,10 @@ TEXT_HINT = (176, 176, 204)
 TEXT_OUTLINE = (10, 8, 14)
 
 class GameView:
+    """Vue : dessine les menus, le chargement, la course et la vidéo d'introduction"""
 
     def __init__(self, screen: pygame.Surface):
+        """Garde l'écran et charge les polices de l'interface"""
         self.screen = screen
         self.font = pygame.font.SysFont("Arial", 24)  #Police des informations de debug
         font_path = os.path.join(UI_DIRECTORY, "police.ttf")
@@ -54,6 +55,7 @@ class GameView:
         self.intro_finished = False  #Vrai quand la vidéo d'introduction a été lue jusqu'au bout
 
     def draw(self, model: GameModel) -> None:
+        """Dessine l'écran qui correspond à l'état du jeu"""
         self.screen.fill(COLOR_BG)
         if model.state in (GameState.RACING, GameState.PAUSE, GameState.RESULTS):  #En pause, la course reste affichée, figée
             self._draw_racing(model)
@@ -262,6 +264,7 @@ class GameView:
             self.screen.blit(self._image("jauge_pleine.png"), (bar_x, y + 36), filled)  #seule la partie gauche de la jauge pleine est dessinée
 
     def _draw_racing(self, model: GameModel) -> None:
+        """Dessine la course : circuit, objets, traces de pneus, karts et HUD"""
 
         self.screen.blit(model.circuit_texture_render,(0,0))
         

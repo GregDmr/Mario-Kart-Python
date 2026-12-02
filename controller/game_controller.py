@@ -13,6 +13,7 @@ RIGHT_KEYS = (pygame.K_RIGHT, pygame.K_d)
 
 
 class GameController:
+    """Contrôleur principal : boucle du jeu, événements clavier, lien entre le modèle, la vue et le son"""
 
     def __init__(self):
         """ Constructeur de la classe GameController """
@@ -143,4 +144,5 @@ class GameController:
         sys.exit() # Arrêt de l'interpréteur Python
 
     def music(self):
+        """Met à jour la musique selon l'état du jeu"""
         self.audio_handler.update_music()

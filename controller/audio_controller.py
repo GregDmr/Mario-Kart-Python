@@ -5,8 +5,10 @@ from constants import GameState, DEBUG
 
 
 class AudioController :
+    """Gère la musique et les bruitages du jeu"""
 
     def __init__(self, gameModel): #On passe le gameModel pour avoiracces au status actuel du jeu
+        """Charge les bruitages et garde le modèle pour connaître l'état du jeu"""
         self.current_track = None
         self.acces_status = gameModel
 
@@ -45,6 +47,7 @@ class AudioController :
                 print("Son non trouvé")
 
     def update_music(self):
+        """Lance la musique qui correspond à l'état du jeu, si elle ne joue pas déjà"""
 
         # Musique désactivé
         if not self.music_enabled:
@@ -87,6 +90,7 @@ class AudioController :
                 self.current_track = "results"
 
     def load_music(self, music_to_load: str):
+        """Charge une musique du dossier assets/music et la joue en boucle"""
         path = os.path.join("assets/music", music_to_load)
         try:
             pygame.mixer.music.load(path)

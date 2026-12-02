@@ -117,6 +117,7 @@ class Car:
         return math.hypot(self.vx, self.vy)
 
     def compute_new_metrics(self, input_dico):
+        """Met à jour le couple demandé et l'angle de braquage à partir des touches enfoncées"""
 
         if self.timer_boost > 0:
             self.boost_control(input_dico)
@@ -170,18 +171,23 @@ class Car:
         return self.coasting_torque()
 
     def accelerate_forward_torque(self) -> float:
+        """Couple moteur en marche avant"""
         return self.torque_multiplier * self.max_torque #positif
 
     def accelerate_reverse_torque(self) -> float:
+        """Couple moteur en marche arrière"""
         return self.torque_multiplier * self.max_torque #négatif
 
     def brake_forward_torque(self) -> float:
+        """Couple de freinage en marche avant"""
         return self.torque_multiplier * self.braking_torque #négatif, s'oppose à vx > 0
 
     def brake_reverse_torque(self) -> float:
+        """Couple de freinage en marche arrière"""
         return self.torque_multiplier * self.braking_torque #positif, s'oppose à vx < 0
 
     def coasting_torque(self) -> float:
+        """Couple nul, en roue libre"""
         return 0.0
 
     def turn_left(self) -> None:
@@ -253,6 +259,7 @@ class Car:
                     self.angle += 0.2*self.vx * (-0.5+random.random()) #vibration sur les vibreurs, magnitude fine tune et hard codé
 
     def compute_accelerations(self):
+        """Somme les forces des pneus et renvoie les accélérations de la voiture (ax, ay, angulaire)"""
         
         ax=0
         ay=0
@@ -362,11 +369,13 @@ class Car:
         return rotated, rect
 
     def debug_variables(self,font) -> pygame.Surface:
+        """Texte des variables physiques de la voiture, affiché en mode debug"""
         if c.DEBUG:
             surf_text = font.render(f"vx: {self.vx:.2f}  vy: {self.vy:.2f}  angle: {self.angle:.1f}  desired_torque: {self.desired_torque:.2f}  steering: {self.steering_angle:.3f}", True, (255, 255, 255))
             return surf_text    
 
     def render_tire_mark(self,tire_mark):
+        """Ajoute une trace de pneu à la liste des traces de la voiture"""
         self.tire_mark_list.append(tire_mark)
 
     def reset(self, x: float, y: float, angle: float) -> None:
@@ -385,6 +394,7 @@ class Car:
     
 
     def trigger_colision(self,cornerTuple):
+        """Fait rebondir la voiture sur le mur touché par le coin donné, avec perte de vitesse"""
         colisionX = cornerTuple[0]
         colisionY = cornerTuple[1]
         x_coords = []

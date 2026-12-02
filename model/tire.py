@@ -5,8 +5,10 @@ from tools.degree_trig import sind, cosd
 from model.tire_mark import TireMark
 
 class Tire :
+    """Pneu : charge verticale, glissement et forces transmises au sol (formule de Pacejka)"""
 
     def __init__(self, car, offset_width : float, offset_length: float, drived :bool):
+        """Crée le pneu à sa position sur la voiture (décalages en m), moteur ou non"""
         self.car = car
         self.offset_width = offset_width
         self.offset_length = offset_length
@@ -22,6 +24,7 @@ class Tire :
         self.def_y = 0.0
         self.last_mark_gen = (0,0)
     def compute_forces(self):
+        """Calcule les forces du pneu sur le sol et renvoie (Fx, Fy, trace de pneu, résistance au roulement)"""
 
         tile = self.get_tile()
         if tile is not None:
@@ -47,6 +50,7 @@ class Tire :
 
 
     def generate_mark(self,current_slip):
+        """Renvoie une trace de pneu si le pneu glisse assez et a avancé depuis la dernière, sinon None"""
         
         pos_x = self.car.x + ppm*self.offset_width*cosd(self.car.angle) + ppm*self.offset_length*sind(self.car.angle)
         pos_y = self.car.y - ppm*self.offset_width*sind(self.car.angle) + ppm*self.offset_length*cosd(self.car.angle)
@@ -68,6 +72,7 @@ class Tire :
         return current_tile
 
     def compute_rot_speed_tire(self,Fx):
+        """Met à jour la vitesse de rotation de la roue selon le couple moteur, le frein et la force du sol"""
         dt = 1/c.FPS
         torque = 0 #couple moteur appliqué à ce pneu
         brake_torque = 0 #couple de freinage, toujours positif
@@ -97,6 +102,7 @@ class Tire :
                 self.rot_speed_tire += brake_step #le freinage ne peut que s'opposer a la vitesse de la roue.
             
     def contact_point_vel(self):
+        """Calcule la vitesse du point de contact du pneu dans le repère de la voiture"""
         self.vcx = self.car.vx + self.car.omegad * -self.offset_width
         self.vcy = self.car.vy + self.car.omegad * self.offset_length
 
@@ -120,6 +126,7 @@ class Tire :
         return -F * sy / s_combined #il y a un moins car la vitesse late de la roue est toujrous nulel donc le slip fait -v_late - a opposers
 
     def compute_Fz(self):
+        """Calcule la charge verticale du pneu avec les transferts de charge longitudinal et latéral"""
         car = self.car
         axle_share = (car.wheelbase - abs(self.offset_length)) / car.wheelbase #part du poids portée par l'essieu de ce pneu
         transfer_long = car.mass * car.fz_ax * car.center_grav_z / (2 * car.wheelbase)
@@ -131,6 +138,7 @@ class Tire :
         self.Fz = max(self.Fz_static + transfer_long + transfer_lat, 0.1 * self.Fz_static) #plancher : évite un Fz nul ou négatif
 
     def compute_slips(self) :
+        """Renvoie les glissements longitudinal, latéral et combiné du pneu (modèle transitoire)"""
 
         if self.offset_length>0: #seulement si ce sont les pneus qui sont devant
             v_longi = self.vcx * math.cos(self.car.steering_angle) + self.vcy * math.sin(self.car.steering_angle)

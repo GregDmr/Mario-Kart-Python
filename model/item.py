@@ -12,6 +12,7 @@ class Item(ABC):
     """
 
     def __init__(self, x: float, y: float, track_size: int = 32, item_size = 16, image_path=None):
+        """Charge l'image de l'objet et le place en (x, y) sur la piste"""
         # Booléens pour gérer l'état de l'item
         self.is_active = True  # Visibilité ou interaction sur la piste
         self.to_remove = False  # Indique si l'objet doit être détruit ou non
@@ -47,6 +48,7 @@ class Item(ABC):
                 self.timer = 0.0
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Dessine l'objet sur la piste s'il est actif"""
         # On dessine uniquement les items actifs
         if self.is_active:
             surface.blit(self.image, self.rect.topleft)
@@ -69,6 +71,7 @@ class ItemBox(Item):
     """
 
     def __init__(self, x: float, y: float, track_size: int = 32):
+        """Crée un cube d'objets en (x, y)"""
         # Initialisation et positionnement via la classe mère Item
         super().__init__(x, y, track_size, image_path=c.SPRITE_ITEMBOX)
 
@@ -86,7 +89,7 @@ class ItemBox(Item):
         
     def collision(self, player=None, audio_controller=None) -> None:
         """
-        Gestion collision entre itembox et kart uniquement (A FAIRE : rajouter collision avec greenshell par exemple pour faire disparaitre le cube)
+        Gestion collision entre itembox et kart uniquement
         """
         # On ignore la collision si cube inactif
         if not self.is_active:
@@ -122,7 +125,9 @@ class ItemBox(Item):
             player.item = item_class()
 
 class Mushroom(Item):
+    """Champignon : donne un boost au kart qui l'utilise"""
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
+        """Crée le champignon et son icône pour le HUD"""
         # Initialisation avec la classe mère Item
         super().__init__(x, y, track_size, image_path=c.SPRITE_MUSHROOM)
         self.name = "Mushroom"
@@ -131,6 +136,7 @@ class Mushroom(Item):
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
 
     def collision(self, player, audio_controller=None) -> None:
+        """Aucun effet : le champignon n'est pas posé sur la piste"""
         # Pas de collision prévue pour l'instant pour cette item 
         pass
 
@@ -144,13 +150,16 @@ class Mushroom(Item):
         player.car.boost()
 
 class Fake_ItemBox(Item):
+    """Faux cube d'objets : posé derrière le kart, il percute celui qui le touche"""
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
+        """Crée le faux cube et son icône pour le HUD"""
         super().__init__(x, y, track_size, image_path=c.SPRITE_FAKE_ITEMBOX)
         self.name = "Fake_ItemBox"
         # Redimensionnement de l'icone pour le HUD
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
 
     def collision(self, player, audio_controller=None):
+        """Percute le joueur qui touche le faux cube, sauf s'il est invincible, puis retire le cube"""
         
         # Si le joueur est sous étoile
         if player.car.is_invincible:
@@ -171,6 +180,7 @@ class Fake_ItemBox(Item):
         self.to_remove = True
 
     def use(self, player, audio_controller=None, game_model=None): 
+        """Pose un faux cube derrière le kart du joueur"""
         if audio_controller:
             audio_controller.play_sound("drop_fake_itembox")
             audio_controller.play_sound(f"{player.character_name}_use_item")
@@ -189,13 +199,16 @@ class Fake_ItemBox(Item):
         return Fake_ItemBox(x=drop_x, y=drop_y)
 
 class Banana(Item):
+    """Banane : posée derrière le kart, elle fait glisser celui qui roule dessus"""
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
+        """Crée la banane et son icône pour le HUD"""
         super().__init__(x, y, track_size, image_path=c.SPRITE_BANANA)
         self.name = "Banana"
         # Redimensionnement de l'icone pour le HUD
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
 
     def collision(self, player, audio_controller=None):
+        """Fait glisser le joueur qui roule sur la banane, sauf s'il est invincible, puis retire la banane"""
 
         # Si le joueur est sous étoile
         if player.car.is_invincible:
@@ -209,13 +222,14 @@ class Banana(Item):
         
         # Bruitage du choc
         if audio_controller:
-            audio_controller.play_sound("collision_rock") # A MODIFIER
+            audio_controller.play_sound("collision_rock")
             audio_controller.play_sound(f"{player.character_name}_damage")
         
         # Désactivation de l'item
         self.to_remove = True
 
     def use(self, player, audio_controller=None, game_model=None):
+        """Pose une banane derrière le kart du joueur"""
         if audio_controller:
             audio_controller.play_sound("drop_banana")
             audio_controller.play_sound(f"{player.character_name}_use_item")
@@ -234,7 +248,9 @@ class Banana(Item):
         return Banana(x=drop_x, y=drop_y)
 
 class GreenShell(Item):
+    """Carapace verte : part en ligne droite, rebondit sur les murs et percute le kart touché"""
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
+        """Crée la carapace, immobile tant qu'elle n'est pas lancée"""
         super().__init__(x, y, track_size, image_path=c.SPRITE_GREEN_SHELL)
         self.name = "GreenShell"
         # Redimensionnement de l'icone pour le HUD
@@ -264,7 +280,7 @@ class GreenShell(Item):
         self.to_remove = False
 
     def update(self, circuit = None, audio_controller = None):
-        """ Déplacement en ligne droite + rebond sur les murs + chute dans le vide (A RAJOUTER) """
+        """ Déplacement en ligne droite + rebond sur les murs + chute dans le vide """
         if not self.is_active:
             return
 
@@ -325,6 +341,7 @@ class GreenShell(Item):
 
 
     def collision(self, player, audio_controller=None):
+        """Percute le joueur touché, sauf s'il est invincible, puis retire la carapace"""
         # Est toujours censé être active (a retirer ou laisser pour la sécurité ?)
         if not self.is_active:
             return
@@ -374,6 +391,7 @@ class GreenShell(Item):
         self.rect.center = (int(self.x), int(self.y))
 
     def use(self, player, audio_controller=None, game_model=None):
+        """Lance une carapace verte devant le kart du joueur"""
         if audio_controller:
             audio_controller.play_sound("drop_greenshell")
             audio_controller.play_sound(f"{player.character_name}_use_item")
@@ -389,6 +407,7 @@ class BlueShell(Item):
     """
 
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
+        """Crée la carapace bleue et règle sa vitesse et son braquage maximal"""
         super().__init__(x, y, track_size, image_path=c.SPRITE_BLUE_SHELL)
         self.name = "BlueShell"
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
@@ -493,17 +512,21 @@ class BlueShell(Item):
         return shell
 
 class Star(Item):
+    """Étoile : rend le kart invincible pendant un moment"""
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
+        """Crée l'étoile et son icône pour le HUD"""
         super().__init__(x, y, track_size, image_path=c.SPRITE_STAR)
         self.name = "Star"
         # Redimensionnement de l'icone pour le HUD
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
 
     def collision(self, player, audio_controller=None):
+        """Aucun effet : l'étoile n'est jamais posée sur la piste"""
         # Pas de collision prévue pour cette item car jamais sur le circuit directement, active un état spécial pour le joueur
         pass
 
     def use(self, player, audio_controller=None, game_model=None) -> None:
+        """Active l'effet de l'étoile sur le kart du joueur"""
         if audio_controller:
             audio_controller.play_sound("use_star")
             audio_controller.play_sound(f"{player.character_name}_happy")  
@@ -511,7 +534,9 @@ class Star(Item):
         player.car.special_effect()
 
 class Bobomb(Item):
+    """Bombe : posée derrière le kart, elle dérive puis explose au contact d'un kart, d'un mur ou à la fin de son compte à rebours"""
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 32, icon_size: int = 64):
+        """Crée la bombe, avec une zone de contact plus large que son image"""
         super().__init__(x, y, track_size, image_path=c.SPRITE_BOBOMB)
         self.name = "Bobomb"
         self.icon = pygame.transform.scale(self.image, (icon_size, icon_size))
@@ -536,6 +561,7 @@ class Bobomb(Item):
         self.friction = 0.95
 
     def update(self,circuit=None, audio_controller=None):
+        """Fait dériver la bombe au hasard ; elle disparaît dans le vide et explose contre un mur"""
         super().update()
 
         # Injection d'une petite accélération aléatoire
@@ -563,6 +589,7 @@ class Bobomb(Item):
             self.explosion(audio_controller)
 
     def collision(self, player, audio_controller=None):
+        """Fait exploser la bombe et percute le joueur, sauf s'il est invincible"""
         # Si le joueur est sous étoile
         if player.car.is_invincible:
             if audio_controller:
@@ -576,6 +603,7 @@ class Bobomb(Item):
         player.car.big_hit()
 
     def explosion(self,audio_controller=None, player=None):
+        """Joue le son de l'explosion et retire la bombe"""
         # Bruit explosion
         if audio_controller:
             audio_controller.play_sound("explosion_bomb2")
@@ -585,8 +613,6 @@ class Bobomb(Item):
 
         # Désactivation de l'item
         self.to_remove = True
-
-        # AMELIORATION : SPRITE EXPLOSION
         
     
     def use(self, player, audio_controller=None, game_model=None):
@@ -629,6 +655,7 @@ class BoostPad(Item):
     Gestion Boost Pad
     """
     def __init__(self, x: float = 0, y: float = 0, angle: float = 0, track_size: int = 64):
+        """Crée le boost pad, tourné selon l'angle donné"""
         super().__init__(x, y, track_size, image_path=c.SPRITE_BOOST_PAD)
         self.name = "Boost_pad"
         # On tourne le sprite si besoin 
@@ -660,6 +687,7 @@ class OilSpill(Item):
     Gestion flaque d'huile
     """
     def __init__(self, x: float = 0, y: float = 0, track_size: int = 48):
+        """Crée la flaque d'huile en (x, y)"""
         super().__init__(x, y, track_size, image_path=c.SPRITE_OIL_SPILL)
         self.name = "Oil_spill"
         self.cooldown_delay = 3.0  # Durée d'attente entre deux activations de la collision

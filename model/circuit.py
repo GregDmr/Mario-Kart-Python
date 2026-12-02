@@ -8,6 +8,7 @@ from model.checkpoint import Checkpoint
 
 
 class Circuit:
+    """Circuit : grille de terrains, positions de départ, objets et points de passage"""
 
     def __init__(self, json_path: str):
         """Initialisation du circuit à partir de son fichier JSON de configuration"""
