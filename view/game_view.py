@@ -13,8 +13,7 @@ from model.menu import Menu
 MAX_VISIBLE_OPTIONS = 6  #Au-delà, la liste défile
 
 HINTS = {  #Rappel des touches propre à chaque écran
-    GameState.MENU: "↑ ↓ : choisir    Entrée : valider    Echap : quitter",
-    GameState.INTRO: "Une touche : revenir au menu",
+    GameState.MENU: "↑ ↓ : choisir    Entrée : valider    Echap : quitter    T : introduction",
     GameState.KEYBINDS: "↑ ↓ ← → : choisir    Entrée : modifier    Echap : retour",
     GameState.TRACK_SELECT: "↑ ↓ : choisir    Entrée : choisir les personnages    Echap : retour",
     GameState.CAR_SELECT: "↑ ↓ : choisir    Entrée : valider    Echap : retour",
@@ -23,7 +22,7 @@ HINTS = {  #Rappel des touches propre à chaque écran
 }
 
 TITLE_IMAGES = {  #Titres déjà dessinés, retrouvés par leur texte
-    "Jeu de course 2D": "logo.png",
+    "Mafia Kart VI": "logo.png",
     "Commandes": "titres/commandes.png",
     "Choix du circuit": "titres/choix_du_circuit.png",
     "Joueur 1 : choix du personnage": "titres/joueur_1_choix_du_personnage.png",

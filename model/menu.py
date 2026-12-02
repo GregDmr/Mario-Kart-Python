@@ -53,7 +53,7 @@ class Menu(ABC):
 class MainMenu(Menu):
     """Menu principal : jouer, changer les commandes ou quitter"""
 
-    title = "Jeu de course 2D"
+    title = "Mafia Kart VI"
 
     def __init__(self, game_model):
         """Crée le menu avec ses trois options"""
