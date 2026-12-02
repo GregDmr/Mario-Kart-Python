@@ -222,7 +222,6 @@ class Banana(Item):
         
         # Bruitage du choc
         if audio_controller:
-            audio_controller.play_sound("collision_rock")
             audio_controller.play_sound(f"{player.character_name}_damage")
         
         # Désactivation de l'item

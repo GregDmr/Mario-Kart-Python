@@ -5,41 +5,32 @@
   "starting_positions": [
     {
       "player_id": 1,
-      "x": 1040,
-      "y": 684,
+      "x": 1125,
+      "y": 700,
       "angle": 270
     },
     {
       "player_id": 2,
-      "x": 1092,
+      "x": 1063,
       "y": 744,
       "angle": 270
     }
   ],
   "checkpoints": [
     {
-      "x": 498,
-      "y": 403,
-      "width": 125,
-      "height": 125,
-      "angle": 225,
-      "respawn_x": 554,
-      "respawn_y": 459
-    },
-    {
-      "x": 133,
-      "y": 62,
+      "x": 200,
+      "y": 20,
       "width": 30,
-      "height": 130,
+      "height": 260,
       "angle": 312,
-      "respawn_x": 148,
-      "respawn_y": 127
+      "respawn_x": 218,
+      "respawn_y": 107
     },
     {
-      "x": 149,
-      "y": 595,
-      "width": 106,
-      "height": 160,
+      "x": 170,
+      "y": 520,
+      "width": 70,
+      "height": 250,
       "angle": 73,
       "respawn_x": 202,
       "respawn_y": 648
@@ -64,12 +55,12 @@
     },
     {
       "x": 826,
-      "y": 501,
+      "y": 450,
       "width": 124,
       "height": 30,
       "angle": 28,
       "respawn_x": 888,
-      "respawn_y": 516
+      "respawn_y": 470
     },
     {
       "x": 1228,
@@ -82,13 +73,13 @@
     }
   ],
   "finish_line": {
-    "x": 783,
+    "x": 960,
     "y": 643,
     "width": 34,
     "height": 148,
     "angle": 271,
-    "respawn_x": 800,
-    "respawn_y": 717
+    "respawn_x": 976,
+    "respawn_y": 720
   },
   "item_boxes": [
     {
@@ -130,15 +121,9 @@
   ],
   "boost_pads": [
     {
-      "x": 637,
-      "y": 231,
-      "angle": 321
-    }
-  ],
-  "oil_spills": [
-    {
-      "x": 314,
-      "y": 602
+      "x": 1220,
+      "y": 724,
+      "angle": 90
     }
   ]
 }

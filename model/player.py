@@ -71,5 +71,8 @@ class Player:
             if audio_controller and self.laps < circuit.laps:  #à l'arrivée, le modèle joue le son de fin de course
                 if self.laps == circuit.laps - 1:  #le joueur entame son dernier tour
                     audio_controller.play_sound("last_lap")
+                # SFX personnalisé au 6e tour 
+                elif self.laps == 5:
+                    audio_controller.play_sound("lap+very_good")
                 else:
                     audio_controller.play_sound("lap")

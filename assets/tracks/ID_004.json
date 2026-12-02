@@ -1,7 +1,7 @@
 {
   "track_name": "Forge_Infernale",
   "track_id": "ID_004",
-  "laps": 10,
+  "laps": 3,
   "starting_positions": [
     {
       "player_id": 1,
@@ -112,8 +112,8 @@
   ],
   "oil_spills": [
     {
-      "x": 1320,
-      "y": 597
+      "x": 1330,
+      "y": 670
     }
   ]
 }

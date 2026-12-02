@@ -1,17 +1,17 @@
 {
   "track_name": "Ruban_Cosmique",
   "track_id": "ID_008",
-  "laps": 10,
+  "laps": 3,
   "starting_positions": [
     {
       "player_id": 1,
-      "x": 382,
+      "x": 470,
       "y": 672,
       "angle": 90
     },
     {
       "player_id": 2,
-      "x": 382,
+      "x": 470,
       "y": 733,
       "angle": 90
     }
@@ -64,26 +64,26 @@
     }
   ],
   "finish_line": {
-    "x": 450,
+    "x": 515,
     "y": 627,
-    "width": 30,
+    "width": 40,
     "height": 151,
     "angle": 90,
-    "respawn_x": 465,
+    "respawn_x": 535,
     "respawn_y": 703
   },
   "item_boxes": [
     {
-      "x": 540,
-      "y": 661
+      "x": 705,
+      "y": 470
     },
     {
-      "x": 540,
-      "y": 703
+      "x": 705,
+      "y": 512
     },
     {
-      "x": 540,
-      "y": 744
+      "x": 705,
+      "y": 553
     },
     {
       "x": 982,
@@ -104,19 +104,9 @@
   ],
   "boost_pads": [
     {
-      "x": 1314,
-      "y": 572,
-      "angle": 0
-    },
-    {
-      "x": 593,
-      "y": 391,
-      "angle": 0
-    },
-    {
-      "x": 1088,
-      "y": 121,
-      "angle": 90
+      "x": 300,
+      "y": 698,
+      "angle": 270
     }
   ],
   "oil_spills": []

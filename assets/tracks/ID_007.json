@@ -1,7 +1,7 @@
 {
   "track_name": "Neon_Boulevard",
   "track_id": "ID_007",
-  "laps": 10,
+  "laps": 8,
   "starting_positions": [
     {
       "player_id": 1,
@@ -94,17 +94,12 @@
       "x": 825,
       "y": 672,
       "angle": 270
-    },
-    {
-      "x": 225,
-      "y": 144,
-      "angle": 90
     }
   ],
   "oil_spills": [
     {
-      "x": 1238,
-      "y": 525
+      "x": 325,
+      "y": 100
     }
   ]
 }
