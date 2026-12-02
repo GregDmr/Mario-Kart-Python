@@ -1,0 +1,149 @@
+{
+  "track_name": "Jungle_Perdue",
+  "track_id": "ID_009",
+  "laps": 3,
+  "starting_positions": [
+    {
+      "player_id": 1,
+      "x": 1040,
+      "y": 684,
+      "angle": 270
+    },
+    {
+      "player_id": 2,
+      "x": 1092,
+      "y": 744,
+      "angle": 270
+    }
+  ],
+  "checkpoints": [
+    {
+      "x": 498,
+      "y": 403,
+      "width": 112,
+      "height": 112,
+      "angle": 225,
+      "respawn_x": 554,
+      "respawn_y": 459
+    },
+    {
+      "x": 133,
+      "y": 62,
+      "width": 30,
+      "height": 130,
+      "angle": 312,
+      "respawn_x": 148,
+      "respawn_y": 127
+    },
+    {
+      "x": 149,
+      "y": 595,
+      "width": 106,
+      "height": 106,
+      "angle": 73,
+      "respawn_x": 202,
+      "respawn_y": 648
+    },
+    {
+      "x": 761,
+      "y": 48,
+      "width": 30,
+      "height": 130,
+      "angle": 101,
+      "respawn_x": 776,
+      "respawn_y": 113
+    },
+    {
+      "x": 1289,
+      "y": 256,
+      "width": 130,
+      "height": 30,
+      "angle": 347,
+      "respawn_x": 1354,
+      "respawn_y": 271
+    },
+    {
+      "x": 826,
+      "y": 501,
+      "width": 124,
+      "height": 30,
+      "angle": 28,
+      "respawn_x": 888,
+      "respawn_y": 516
+    },
+    {
+      "x": 1228,
+      "y": 519,
+      "width": 106,
+      "height": 106,
+      "angle": 63,
+      "respawn_x": 1281,
+      "respawn_y": 572
+    }
+  ],
+  "finish_line": {
+    "x": 783,
+    "y": 643,
+    "width": 34,
+    "height": 148,
+    "angle": 271,
+    "respawn_x": 800,
+    "respawn_y": 717
+  },
+  "item_boxes": [
+    {
+      "x": 661,
+      "y": 707
+    },
+    {
+      "x": 686,
+      "y": 684
+    },
+    {
+      "x": 712,
+      "y": 662
+    },
+    {
+      "x": 113,
+      "y": 444
+    },
+    {
+      "x": 82,
+      "y": 431
+    },
+    {
+      "x": 1229,
+      "y": 93
+    },
+    {
+      "x": 1226,
+      "y": 127
+    },
+    {
+      "x": 951,
+      "y": 418
+    },
+    {
+      "x": 940,
+      "y": 386
+    }
+  ],
+  "boost_pads": [
+    {
+      "x": 637,
+      "y": 231,
+      "angle": 321
+    },
+    {
+      "x": 1113,
+      "y": 554,
+      "angle": 272
+    }
+  ],
+  "oil_spills": [
+    {
+      "x": 314,
+      "y": 602
+    }
+  ]
+}

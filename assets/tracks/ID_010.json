@@ -1,0 +1,149 @@
+{
+  "track_name": "Ponton_Fantome",
+  "track_id": "ID_010",
+  "laps": 3,
+  "starting_positions": [
+    {
+      "player_id": 1,
+      "x": 338,
+      "y": 703,
+      "angle": 90
+    },
+    {
+      "player_id": 2,
+      "x": 278,
+      "y": 750,
+      "angle": 90
+    }
+  ],
+  "checkpoints": [
+    {
+      "x": 877,
+      "y": 542,
+      "width": 30,
+      "height": 124,
+      "angle": 90,
+      "respawn_x": 892,
+      "respawn_y": 604
+    },
+    {
+      "x": 1280,
+      "y": 411,
+      "width": 124,
+      "height": 30,
+      "angle": 180,
+      "respawn_x": 1342,
+      "respawn_y": 426
+    },
+    {
+      "x": 1189,
+      "y": 36,
+      "width": 30,
+      "height": 124,
+      "angle": 270,
+      "respawn_x": 1204,
+      "respawn_y": 98
+    },
+    {
+      "x": 517,
+      "y": 36,
+      "width": 30,
+      "height": 124,
+      "angle": 270,
+      "respawn_x": 532,
+      "respawn_y": 98
+    },
+    {
+      "x": 186,
+      "y": 287,
+      "width": 124,
+      "height": 30,
+      "angle": 0,
+      "respawn_x": 248,
+      "respawn_y": 302
+    },
+    {
+      "x": 448,
+      "y": 427,
+      "width": 124,
+      "height": 30,
+      "angle": 0,
+      "respawn_x": 510,
+      "respawn_y": 442
+    },
+    {
+      "x": 28,
+      "y": 608,
+      "width": 124,
+      "height": 30,
+      "angle": 0,
+      "respawn_x": 90,
+      "respawn_y": 623
+    }
+  ],
+  "finish_line": {
+    "x": 447,
+    "y": 663,
+    "width": 34,
+    "height": 124,
+    "angle": 90,
+    "respawn_x": 464,
+    "respawn_y": 725
+  },
+  "item_boxes": [
+    {
+      "x": 619,
+      "y": 695
+    },
+    {
+      "x": 619,
+      "y": 725
+    },
+    {
+      "x": 619,
+      "y": 756
+    },
+    {
+      "x": 1328,
+      "y": 175
+    },
+    {
+      "x": 1358,
+      "y": 175
+    },
+    {
+      "x": 461,
+      "y": 113
+    },
+    {
+      "x": 461,
+      "y": 83
+    },
+    {
+      "x": 363,
+      "y": 536
+    },
+    {
+      "x": 363,
+      "y": 506
+    }
+  ],
+  "boost_pads": [
+    {
+      "x": 1342,
+      "y": 453,
+      "angle": 0
+    },
+    {
+      "x": 632,
+      "y": 98,
+      "angle": 90
+    }
+  ],
+  "oil_spills": [
+    {
+      "x": 941,
+      "y": 604
+    }
+  ]
+}

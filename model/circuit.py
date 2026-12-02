@@ -27,7 +27,7 @@ class Circuit:
         # Points de passage dans l'ordre, ligne d'arrivée et nombre de tours
         self.checkpoints = [self.read_checkpoint(cp) for cp in config["checkpoints"]]
         self.finish_line = self.read_checkpoint(config["finish_line"])
-        self.laps = config.get("laps", 3)
+        self.laps = config.get("laps", 10)
 
         # Reconstitution du chemin d'accès à l'image PNG de la texture
         track_dir = os.path.dirname(json_path)
