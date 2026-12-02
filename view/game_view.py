@@ -4,7 +4,7 @@ import pygame
 from constants import (
     WINDOW_WIDTH, WINDOW_HEIGHT, TILE_SIZE,
     COLOR_BG, COLOR_PANEL_BORDER, COLOR_HINT, STAT_MAX,
-    GameState, DEBUG, RESPAWN_DURATION, RESPAWN_FADE, UI_DIRECTORY
+    GameState, DEBUG, RESPAWN_DURATION, RESPAWN_FADE, UI_DIRECTORY, FPS, GO_DURATION
 )
 from model.game_model import GameModel
 from model.menu import Menu
@@ -280,6 +280,18 @@ class GameView:
         # Affichage interface des objets
         self._draw_items_hud(model.players)
         self._draw_race_hud(model)
+        self._draw_countdown(model)
+
+    def _draw_countdown(self, model: GameModel) -> None:
+        """Décompte du départ au centre de l'écran : 3, 2, 1, puis « GO » pendant la première seconde de course"""
+        if model.countdown > 0:
+            name = f"hud/depart_{(model.countdown + FPS - 1) // FPS}.png"  #3 pendant la première seconde, puis 2, puis 1
+        elif model.countdown > -GO_DURATION:
+            name = "hud/depart_go.png"
+        else:
+            return
+        image = self._image(name)
+        self.screen.blit(image, image.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2)))
 
     def _draw_checkpoints(self, circuit) -> None:
         """Contour des points de passage (numérotés dans l'ordre) et de la ligne d'arrivée, avec leur point de réapparition"""

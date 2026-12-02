@@ -40,6 +40,8 @@ MAX_SLIP = 0.2 #glissement max stocké dans le patch (pic de Pacejka vers 0.15)
 #Retour au dernier point de passage (touche ou chute dans le vide), en images
 RESPAWN_DURATION = 2 * FPS  #le kart disparaît pendant 2 s
 RESPAWN_FADE = FPS // 2  #durée du fondu de disparition, puis de celui de réapparition
+COUNTDOWN_DURATION = 3 * FPS  #décompte du départ : une seconde par chiffre
+GO_DURATION = FPS  #durée d'affichage du « GO », une fois la course lancée
 class GameState:
     MENU = "menu"
     KEYBINDS = "keybinds"
