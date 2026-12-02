@@ -88,6 +88,7 @@ CAR_IZZ = [1100,72,68,60,72,60,84] #KG * m²
 CAR_SPRITE = ["01_yellow_test.png", "02_DK.png", "03_WL.png", "04_YO.png", "05_RK.png", "06_PE.png", "07_BW.png"]
 CAR_SPRITES_DIRECTORY = "assets/sprites/cars"
 CAR_ICONS_DIRECTORY = "assets/sprites/icons"  #icônes du choix des personnages, même nom de fichier que le sprite
+UI_DIRECTORY = "assets/ui"  #images et police des menus, du HUD et de l'écran de fin
 CAR_NAMES = ["Voiture test", "DK", "WL", "YO", "RK", "PE", "BW"]
 CHARACTER_NAMES = ["Mii", "DK", "Waluigi", "Yoshi", "RK", "Peach", "Bowser"] #noms affichés dans le menu, et préfixe des sons (même casse que les fichiers)
 SELECTABLE_CARS = [1, 2, 3, 4, 5, 6]  #indices des voitures proposées dans le menu

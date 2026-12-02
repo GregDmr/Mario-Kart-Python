@@ -71,7 +71,7 @@ class MainMenu(Menu):
 
 
 ACTION_LABELS = {"accelerate": "Accélérer", "decelerate": "Freiner", "turn_left": "Gauche",
-                 "turn_right": "Droite", "use_item": "Objet", "klaxon": "Klaxon", "respawn": "Replacer"}
+                 "turn_right": "Droite", "use_item": "Objet", "klaxon": "Klaxon", "respawn": "Respawn"}
 
 
 class KeybindsMenu(Menu):

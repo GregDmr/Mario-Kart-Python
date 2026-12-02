@@ -4,7 +4,7 @@ import pygame
 from constants import (
     WINDOW_WIDTH, WINDOW_HEIGHT, TILE_SIZE,
     COLOR_BG, COLOR_TEXT, COLOR_ACCENT, COLOR_PANEL, COLOR_PANEL_BORDER, COLOR_HINT, COLOR_HUD, STAT_MAX,
-    GameState, DEBUG, RESPAWN_DURATION, RESPAWN_FADE
+    GameState, DEBUG, RESPAWN_DURATION, RESPAWN_FADE, UI_DIRECTORY
 )
 from model.game_model import GameModel
 from model.menu import Menu
@@ -20,20 +20,42 @@ HINTS = {  #Rappel des touches propre à chaque écran
     GameState.RESULTS: "Entrée : menu principal",
 }
 
+TITLE_IMAGES = {  #Titres déjà dessinés, retrouvés par leur texte
+    "Jeu de course 2D": "logo.png",
+    "Commandes": "titres/commandes.png",
+    "Choix du circuit": "titres/choix_du_circuit.png",
+    "Joueur 1 : choix du personnage": "titres/joueur_1_choix_du_personnage.png",
+    "Joueur 2 : choix du personnage": "titres/joueur_2_choix_du_personnage.png",
+    "Pause": "titres/pause.png",
+    "Chargement...": "titres/chargement.png",
+}
+
+#Couleurs des textes
+TEXT_COLOR = (250, 240, 204)
+TEXT_SELECTED = (200, 36, 34)  #sur un bouton sélectionné
+TEXT_TITLE = (255, 214, 70)
+TEXT_HINT = (176, 176, 204)
+TEXT_OUTLINE = (10, 8, 14)
+
 class GameView:
 
     def __init__(self, screen: pygame.Surface):
         self.screen = screen
         self.font = pygame.font.SysFont("Arial", 24)
         self.title_font = pygame.font.SysFont("Arial", 56, bold=True)  #Police du titre des menus
-        self.hint_font = pygame.font.SysFont("Arial", 18)  #Police du rappel des touches
+        font_path = os.path.join(UI_DIRECTORY, "police.ttf")
+        self.pixel_font = pygame.font.Font(font_path, 13)  #Police des textes de l'interface, dessinée en gros pixels
+        self.hint_font = pygame.font.Font(font_path, 11)  #Police du rappel des touches
         self.name_font = pygame.font.SysFont("Arial", 36, bold=True)  #Police du nom sous l'aperçu
         self.previews: dict[str, pygame.Surface] = {}  #Miniatures déjà calculées, pour ne pas recharger l'image à chaque frame
+        self.images: dict[str, pygame.Surface] = {}  #Images de l'interface déjà chargées
 
     def draw(self, model: GameModel) -> None:
         self.screen.fill(COLOR_BG)
         if model.state in (GameState.RACING, GameState.PAUSE, GameState.RESULTS):  #En pause, la course reste affichée, figée
             self._draw_racing(model)
+        else:
+            self.screen.blit(self._image("fond_menu.png"), (0, 0))
         menu = model.current_menu()
         if model.state == GameState.PAUSE:
             self._draw_veil()
@@ -52,6 +74,34 @@ class GameView:
             self._draw_hint(HINTS[model.state])
         pygame.display.flip()
 
+    def _image(self, name: str) -> pygame.Surface:
+        """Image de l'interface, chargée une seule fois"""
+        if name not in self.images:
+            self.images[name] = pygame.image.load(os.path.join(UI_DIRECTORY, name)).convert_alpha()
+        return self.images[name]
+
+    def _text(self, label: str, color: tuple, scale: int = 2, font=None) -> pygame.Surface:
+        """Texte en police pixel : rendu sans lissage, cerné de noir, puis agrandi"""
+        font = font or self.pixel_font
+        letters = font.render(label, False, color)
+        outline = font.render(label, False, TEXT_OUTLINE)
+        text = pygame.Surface((letters.get_width() + 2, letters.get_height() + 2), pygame.SRCALPHA)
+        for dx in range(3):
+            for dy in range(3):  #contour : les lettres en noir, décalées d'un pixel dans chaque direction
+                text.blit(outline, (dx, dy))
+        text.blit(letters, (1, 1))
+        return pygame.transform.scale(text, (text.get_width() * scale, text.get_height() * scale))
+
+    def _draw_title(self, title: str, center: tuple[int, int]) -> pygame.Rect:
+        """Titre d'un écran : son image si elle existe, sinon le texte. Renvoie la zone occupée"""
+        if title in TITLE_IMAGES:
+            image = self._image(TITLE_IMAGES[title])
+        else:
+            image = self._text(title.upper(), TEXT_TITLE, 3)
+        rect = image.get_rect(center=center)
+        self.screen.blit(image, rect)
+        return rect
+
     def _draw_menu(self, menu: Menu, panel: bool = False):
         """Dessine n'importe quel menu : titre, options, aperçu éventuel et rappel des touches"""
         preview = menu.preview_path()
@@ -65,8 +115,8 @@ class GameView:
             pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, box, 2, border_radius=12)
             title_y, first_y = box.top + 70, box.top + 170
 
-        title = self.title_font.render(menu.title, True, COLOR_ACCENT)  #Le titre dépend du menu (chaque sous-classe a le sien)
-        self.screen.blit(title, title.get_rect(center=(WINDOW_WIDTH // 2, title_y)))
+        title = self._draw_title(menu.title, (WINDOW_WIDTH // 2, title_y))  #Le titre dépend du menu (chaque sous-classe a le sien)
+        first_y = max(first_y, title.bottom + 80)  #Sous un grand titre (le logo), les boutons descendent
 
         first = max(0, min(menu.selected - MAX_VISIBLE_OPTIONS // 2, len(menu.options) - MAX_VISIBLE_OPTIONS))  #Première option affichée : la liste défile pour garder la sélection à l'écran
         visible = menu.options[first:first + MAX_VISIBLE_OPTIONS]
@@ -84,33 +134,31 @@ class GameView:
             else:  #choix des personnages : icône et statistiques
                 self._draw_car_panel(preview, menu.options[menu.selected], menu.stats())
 
-    def _draw_button(self, label: str, center: tuple[int, int], is_selected: bool, size: tuple[int, int] = (320, 56)):
-        """Bouton d'option, encadré en jaune s'il est sélectionné"""
-        rect = pygame.Rect((0, 0), size)
-        rect.center = center
-        pygame.draw.rect(self.screen, COLOR_PANEL, rect, border_radius=8)
-        border = COLOR_ACCENT if is_selected else COLOR_PANEL_BORDER
-        pygame.draw.rect(self.screen, border, rect, 3 if is_selected else 2, border_radius=8)  #Avec une épaisseur, draw.rect ne trace que le contour
-        text = self.font.render(label, True, COLOR_ACCENT if is_selected else COLOR_TEXT)
-        self.screen.blit(text, text.get_rect(center=rect.center))
+    def _draw_button(self, label: str, center: tuple[int, int], is_selected: bool, size: tuple[int, int] = (340, 60)):
+        """Bouton d'option, clair s'il est sélectionné"""
+        suffix = "_selection" if is_selected else ""
+        image = self._image(f"boutons/bouton_{size[0]}x{size[1]}{suffix}.png")
+        rect = image.get_rect(center=center)
+        self.screen.blit(image, rect)
+        text = self._text(label, TEXT_SELECTED if is_selected else TEXT_COLOR)
+        self.screen.blit(text, text.get_rect(center=(rect.centerx, rect.centery - 2)))  #le bouton a de l'ombre en bas
 
     def _draw_keybinds_menu(self, menu: Menu):
         """Menu des commandes : touches du joueur 1 à gauche, du joueur 2 à droite, Réinitialiser et Retour en bas"""
-        title = self.title_font.render(menu.title, True, COLOR_ACCENT)
-        self.screen.blit(title, title.get_rect(center=(WINDOW_WIDTH // 2, 120)))
+        self._draw_title(menu.title, (WINDOW_WIDTH // 2, 120))
 
         for column in range(2):
             cx = WINDOW_WIDTH // 2 + (column * 2 - 1) * 340  #340 px à gauche puis à droite du centre
-            header = self.name_font.render(f"Joueur {column + 1}", True, COLOR_TEXT)
+            header = self._text(f"Joueur {column + 1}", TEXT_COLOR, 3)
             self.screen.blit(header, header.get_rect(center=(cx, 215)))
             for row in range(menu.rows):
                 index = column * menu.rows + row
-                self._draw_button(menu.options[index], (cx, 270 + row * 56), index == menu.selected, (360, 46))
+                self._draw_button(menu.options[index], (cx, 270 + row * 56), index == menu.selected, (380, 48))
             index = len(menu.entries) + column  #Réinitialiser sous le joueur 1, Retour sous le joueur 2
-            self._draw_button(menu.options[index], (WINDOW_WIDTH // 2 + (column * 2 - 1) * 170, 670), index == menu.selected)
+            self._draw_button(menu.options[index], (WINDOW_WIDTH // 2 + (column * 2 - 1) * 180, 670), index == menu.selected)
 
         if menu.message:
-            message = self.font.render(menu.message, True, COLOR_ACCENT)
+            message = self._text(menu.message, TEXT_TITLE)
             self.screen.blit(message, message.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT - 90)))
 
     def _draw_results(self, menu: Menu):
@@ -127,17 +175,16 @@ class GameView:
 
     def _draw_hint(self, text: str):
         """Rappel des touches en bas de l'écran"""
-        hint = self.hint_font.render(text, True, COLOR_HINT)
+        hint = self._text(text, TEXT_HINT, font=self.hint_font)
         self.screen.blit(hint, hint.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT - 40)))
 
     def _draw_loading(self, track_path: str):
         """Ecran affiché pendant le chargement du circuit"""
-        text = self.title_font.render("Chargement...", True, COLOR_ACCENT)
-        self.screen.blit(text, text.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2 - 30)))
+        self._draw_title("Chargement...", (WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2 - 30))
         with open(track_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 display_name = data.get("track_name", "Circuit").replace("_", " ")
-        name = self.name_font.render(display_name, True, COLOR_TEXT)  #basename : on garde "01_test_track.png" sans le dossier
+        name = self._text(display_name, TEXT_COLOR, 3)  #basename : on garde "01_test_track.png" sans le dossier
         self.screen.blit(name, name.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2 + 40)))
 
     def _draw_veil(self):
