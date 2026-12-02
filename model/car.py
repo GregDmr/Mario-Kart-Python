@@ -476,8 +476,8 @@ class Car:
         cornerRL = (self.x + side_px*cos_a + rear_px*sin_a, self.y - side_px*sin_a + rear_px*cos_a)
         wall_detect_coord = [cornerFR, cornerFL, cornerRR, cornerRL]
         for corner in wall_detect_coord :
-            tile =self.circuit.get_tile_at_pixel(corner[0],corner[1])
-            if tile.road_type == 2 :
+            tile = self.circuit.get_tile_at_pixel(corner[0],corner[1])
+            if tile is not None and tile.road_type == 2 :
                 self.vx = -self.vx
                 self.vy = -self.vy
                 break
