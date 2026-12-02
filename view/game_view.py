@@ -3,7 +3,7 @@ import json
 import pygame
 from constants import (
     WINDOW_WIDTH, WINDOW_HEIGHT, TILE_SIZE,
-    COLOR_BG, COLOR_TEXT, COLOR_ACCENT, COLOR_PANEL, COLOR_PANEL_BORDER, COLOR_HINT, COLOR_HUD, STAT_MAX,
+    COLOR_BG, COLOR_PANEL_BORDER, COLOR_HINT, STAT_MAX,
     GameState, DEBUG, RESPAWN_DURATION, RESPAWN_FADE, UI_DIRECTORY
 )
 from model.game_model import GameModel
@@ -28,6 +28,8 @@ TITLE_IMAGES = {  #Titres déjà dessinés, retrouvés par leur texte
     "Joueur 2 : choix du personnage": "titres/joueur_2_choix_du_personnage.png",
     "Pause": "titres/pause.png",
     "Chargement...": "titres/chargement.png",
+    "Joueur 1 gagne !": "arrivee/vainqueur_joueur_1.png",
+    "Joueur 2 gagne !": "arrivee/vainqueur_joueur_2.png",
 }
 
 #Couleurs des textes
@@ -41,12 +43,10 @@ class GameView:
 
     def __init__(self, screen: pygame.Surface):
         self.screen = screen
-        self.font = pygame.font.SysFont("Arial", 24)
-        self.title_font = pygame.font.SysFont("Arial", 56, bold=True)  #Police du titre des menus
+        self.font = pygame.font.SysFont("Arial", 24)  #Police des informations de debug
         font_path = os.path.join(UI_DIRECTORY, "police.ttf")
         self.pixel_font = pygame.font.Font(font_path, 13)  #Police des textes de l'interface, dessinée en gros pixels
         self.hint_font = pygame.font.Font(font_path, 11)  #Police du rappel des touches
-        self.name_font = pygame.font.SysFont("Arial", 36, bold=True)  #Police du nom sous l'aperçu
         self.previews: dict[str, pygame.Surface] = {}  #Miniatures déjà calculées, pour ne pas recharger l'image à chaque frame
         self.images: dict[str, pygame.Surface] = {}  #Images de l'interface déjà chargées
 
@@ -162,16 +162,14 @@ class GameView:
             self.screen.blit(message, message.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT - 90)))
 
     def _draw_results(self, menu: Menu):
-        """Ecran de fin : nom du vainqueur au centre, bouton de retour au menu en bas"""
-        title = self.title_font.render(menu.title, True, COLOR_ACCENT)
-        self.screen.blit(title, title.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2)))
-
-        rect = pygame.Rect(0, 0, 320, 56)
-        rect.center = (WINDOW_WIDTH // 2, WINDOW_HEIGHT - 120)
-        pygame.draw.rect(self.screen, COLOR_PANEL, rect, border_radius=8)
-        pygame.draw.rect(self.screen, COLOR_ACCENT, rect, 3, border_radius=8)  #seul bouton, donc toujours sélectionné
-        text = self.font.render(menu.options[0], True, COLOR_ACCENT)
-        self.screen.blit(text, text.get_rect(center=rect.center))
+        """Ecran de fin : bandeau d'arrivée, vainqueur dans l'encadré, bouton de retour au menu en bas"""
+        cx = WINDOW_WIDTH // 2
+        self.screen.blit(self._image("arrivee/confettis.png"), (0, 0))
+        for name, y in (("arrivee/arrivee.png", 140), ("arrivee/panneau_resultats.png", 460), ("arrivee/trophee.png", 430)):
+            image = self._image(name)
+            self.screen.blit(image, image.get_rect(center=(cx, y)))
+        self._draw_title(menu.title, (cx, 550))
+        self._draw_button(menu.options[0], (cx, WINDOW_HEIGHT - 100), True)  #seul bouton, donc toujours sélectionné
 
     def _draw_hint(self, text: str):
         """Rappel des touches en bas de l'écran"""
@@ -197,8 +195,7 @@ class GameView:
         """Encadré à droite : miniature de l'image et nom de l'option sélectionnée"""
         panel = pygame.Rect(0, 0, 620, 440)
         panel.center = (WINDOW_WIDTH * 2 // 3, 450)
-        pygame.draw.rect(self.screen, COLOR_PANEL, panel, border_radius=12)
-        pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, panel, 2, border_radius=12)
+        self.screen.blit(self._image("panneau_info.png"), panel)
 
         if image_path not in self.previews:  #Chargement et réduction une seule fois par image
             image = pygame.image.load(image_path).convert_alpha()
@@ -206,17 +203,17 @@ class GameView:
         preview = self.previews[image_path]
         rect = preview.get_rect(midtop=(panel.centerx, panel.top + 30))
         self.screen.blit(preview, rect)
-        pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, rect.inflate(6, 6), 3)
+        frame = self._image("cadre_apercu.png")
+        self.screen.blit(frame, frame.get_rect(center=rect.center))
 
-        name_text = self.name_font.render(name, True, COLOR_TEXT)
+        name_text = self._text(name, TEXT_COLOR, 3)
         self.screen.blit(name_text, name_text.get_rect(center=(panel.centerx, rect.bottom + 45)))
 
     def _draw_car_panel(self, icon_path: str, name: str, stats: dict[str, int]):
         """Encadré à droite : icône et nom du personnage à gauche, barres de statistiques à droite"""
         panel = pygame.Rect(0, 0, 620, 440)
         panel.center = (WINDOW_WIDTH * 2 // 3, 450)
-        pygame.draw.rect(self.screen, COLOR_PANEL, panel, border_radius=12)
-        pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, panel, 2, border_radius=12)
+        self.screen.blit(self._image("panneau_info.png"), panel)
 
         icon_center = (panel.left + 150, panel.centery - 30)
         if os.path.exists(icon_path):  #l'encadré reste affiché tant que l'icône n'est pas ajoutée
@@ -225,20 +222,18 @@ class GameView:
             icon = self.previews[icon_path]
             icon_rect = icon.get_rect(center=icon_center)
             self.screen.blit(icon, icon_rect)
-            pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, icon_rect.inflate(6, 6), 3)
-        name_text = self.name_font.render(name, True, COLOR_TEXT)
+            frame = self._image("cadre_icone.png")
+            self.screen.blit(frame, frame.get_rect(center=icon_rect.center))
+        name_text = self._text(name, TEXT_COLOR, 3)
         self.screen.blit(name_text, name_text.get_rect(center=(icon_center[0], icon_center[1] + 125)))
 
         bar_x, bar_width = panel.left + 300, 280
         for i, (label, value) in enumerate(stats.items()):
             y = panel.top + 70 + i * 85
-            self.screen.blit(self.font.render(label, True, COLOR_TEXT), (bar_x, y))
-            bar = pygame.Rect(bar_x, y + 36, bar_width, 18)
-            pygame.draw.rect(self.screen, COLOR_BG, bar, border_radius=6)
-            filled = bar.copy()
-            filled.width = bar_width * value // STAT_MAX
-            pygame.draw.rect(self.screen, COLOR_ACCENT, filled, border_radius=6)
-            pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, bar, 2, border_radius=6)
+            self.screen.blit(self._text(label, TEXT_COLOR), (bar_x, y - 4))
+            self.screen.blit(self._image("jauge_vide.png"), (bar_x, y + 36))
+            filled = pygame.Rect(0, 0, bar_width * value // STAT_MAX, 18)
+            self.screen.blit(self._image("jauge_pleine.png"), (bar_x, y + 36), filled)  #seule la partie gauche de la jauge pleine est dessinée
 
     def _draw_racing(self, model: GameModel) -> None:
 
@@ -312,8 +307,10 @@ class GameView:
         total = model.circuit.laps
         for player in model.players:
             lap = min(player.laps + 1, total)  #pas de "tour 4/3" une fois la course finie
-            label = f"{player.name}  Tour {lap}/{total}"
-            text = self.font.render(label, True, COLOR_TEXT)
+            if total == 3:  #compteurs dessinés pour une course en 3 tours
+                text = self._image(f"hud/tour_{lap}.png")
+            else:
+                text = self._text(f"{player.name}  Tour {lap}/{total}", TEXT_COLOR)
             if player.index == 0:
                 rect = text.get_rect(topleft=(20, 130))
             else:
@@ -334,14 +331,12 @@ class GameView:
         ]
         
         for index, player in enumerate(players):
+            x, y = hud_positions[index]
+            self.screen.blit(self._image("hud/cadre_objet.png"), (x, y))  #cadre affiché même sans objet
             # On dessine le slot si le joueur a un item et qu'il a un icone
             if player.item is not None and player.item.icon is not None:
                 # Récupération des coordonnées et instanciation de l'objet pygame pour le tracé
-                x, y = hud_positions[index]
-                rect = pygame.Rect(x, y, box_size, box_size)
-
-                # Dessin des contours d'un carré avec coins arrondis pour mettre l'item dedans
-                pygame.draw.rect(self.screen, COLOR_HUD, rect, width=3, border_radius=24)
+                rect = pygame.Rect(x, y, box_size, box_size - 3)
 
                 # Centrage et affichage de l'icône de l'item
                 icon_rect = player.item.icon.get_rect(center=rect.center)
