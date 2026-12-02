@@ -20,8 +20,8 @@
     {
       "x": 498,
       "y": 403,
-      "width": 112,
-      "height": 112,
+      "width": 125,
+      "height": 125,
       "angle": 225,
       "respawn_x": 554,
       "respawn_y": 459
@@ -39,7 +39,7 @@
       "x": 149,
       "y": 595,
       "width": 106,
-      "height": 106,
+      "height": 160,
       "angle": 73,
       "respawn_x": 202,
       "respawn_y": 648
@@ -133,11 +133,6 @@
       "x": 637,
       "y": 231,
       "angle": 321
-    },
-    {
-      "x": 1113,
-      "y": 554,
-      "angle": 272
     }
   ],
   "oil_spills": [
