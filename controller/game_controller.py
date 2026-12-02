@@ -25,6 +25,8 @@ class GameController:
         self.input_handlers = [InputHandler(keybinds) for keybinds in self.model.keybinds] # Initialisation du module pour gérer les entrées de  l'utilisateur
         self.audio_handler = AudioController(self.model) #Il faut passer le modele pour que le controle de la musique sache l'etat du jeu.
         self.running = True # Booléen qui maintient la boucle du jeu active
+        self.view.start_intro(c.INTRO_VIDEOS[:1])  #Au lancement, seule l'ouverture de l'introduction est jouée
+        self.model.change_state(c.GameState.INTRO)
 
     def run(self) -> None:
         """ Boucle principale du jeu (tourne en continu à chaque frame) """
@@ -61,8 +63,8 @@ class GameController:
         if self.model.state == c.GameState.INTRO:  #N'importe quelle touche coupe la vidéo d'introduction
             self.model.change_state(c.GameState.MENU)
             return
-        if self.model.state == c.GameState.MENU and key == pygame.K_t:  #T lance la vidéo, depuis le menu principal seulement
-            self.view.start_intro()
+        if self.model.state == c.GameState.MENU and key == pygame.K_t:  #T rejoue toute l'introduction, depuis le menu principal seulement
+            self.view.start_intro(c.INTRO_VIDEOS)
             self.model.change_state(c.GameState.INTRO)
             return
 

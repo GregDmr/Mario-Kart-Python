@@ -5,7 +5,7 @@ import cv2
 from constants import (
     WINDOW_WIDTH, WINDOW_HEIGHT, TILE_SIZE,
     COLOR_BG, COLOR_PANEL_BORDER, COLOR_HINT, STAT_MAX,
-    GameState, DEBUG, RESPAWN_DURATION, RESPAWN_FADE, UI_DIRECTORY, FPS, GO_DURATION, INTRO_VIDEO, INTRO_FPS
+    GameState, DEBUG, RESPAWN_DURATION, RESPAWN_FADE, UI_DIRECTORY, FPS, GO_DURATION, INTRO_FPS
 )
 from model.game_model import GameModel
 from model.menu import Menu
@@ -109,26 +109,30 @@ class GameView:
         self.screen.blit(image, rect)
         return rect
 
-    def start_intro(self) -> None:
-        """Ouvre la vidéo d'introduction et retient l'instant du lancement"""
-        self.intro = cv2.VideoCapture(INTRO_VIDEO)
+    def start_intro(self, videos: list[str]) -> None:
+        """Lance la lecture des vidéos données, l'une après l'autre, et retient l'instant du lancement"""
+        self.intro_videos = list(videos)  #vidéos qui restent à lire
+        self.intro = cv2.VideoCapture(self.intro_videos.pop(0))
         self.intro_start = pygame.time.get_ticks()
         self.intro_count = 0  #nombre d'images déjà lues
         self.intro_image = None
         self.intro_finished = False
 
     def _draw_intro(self) -> None:
-        """Affiche au centre l'image de la vidéo qui correspond au temps écoulé"""
+        """Affiche en plein écran l'image de la vidéo qui correspond au temps écoulé"""
         expected = (pygame.time.get_ticks() - self.intro_start) * INTRO_FPS // 1000  #image attendue à cet instant
         while self.intro_count <= expected and not self.intro_finished:  #lit les images jusqu'à rattraper le temps écoulé
             ok, frame = self.intro.read()
             if ok:
                 self.intro_count += 1
-                self.intro_image = pygame.image.frombuffer(frame.tobytes(), (frame.shape[1], frame.shape[0]), "BGR")
+                frame = cv2.resize(frame, (WINDOW_WIDTH, WINDOW_HEIGHT))  #la vidéo remplit la fenêtre
+                self.intro_image = pygame.image.frombuffer(frame.tobytes(), (WINDOW_WIDTH, WINDOW_HEIGHT), "BGR")
+            elif self.intro_videos:  #fin d'une vidéo : la suivante prend le relais
+                self.intro = cv2.VideoCapture(self.intro_videos.pop(0))
             else:
                 self.intro_finished = True
         if self.intro_image is not None:
-            self.screen.blit(self.intro_image, self.intro_image.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2)))
+            self.screen.blit(self.intro_image, (0, 0))
 
     def _draw_menu(self, menu: Menu, panel: bool = False):
         """Dessine n'importe quel menu : titre, options, aperçu éventuel et rappel des touches"""
