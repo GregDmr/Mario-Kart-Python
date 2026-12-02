@@ -166,7 +166,7 @@ class GameModel:
             list_carpos.append((player.car.x,player.car.y))
             if self.circuit.is_void(player.car.x, player.car.y):  #chute dans le vide ou sortie de la carte
                 player.start_respawn(audio_controller)
-            player.update_progress(self.circuit)
+            player.update_progress(self.circuit, audio_controller)
             if player.laps >= self.circuit.laps:
                 self.finish_race(player, audio_controller)
                 return

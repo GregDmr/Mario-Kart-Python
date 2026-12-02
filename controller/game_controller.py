@@ -98,9 +98,9 @@ class GameController:
         if menu.waiting_key:  #Le menu des commandes attend une touche : elle lui est transmise telle quelle
             menu.capture_key(key)
         elif key in UP_KEYS:
-            menu.move(-1)
+            self.move_menu(menu, -1)
         elif key in DOWN_KEYS:
-            menu.move(1)
+            self.move_menu(menu, 1)
         elif key in LEFT_KEYS:
             menu.move_side(-1)
         elif key in RIGHT_KEYS:
@@ -109,6 +109,13 @@ class GameController:
             menu.select()  #Chaque menu fait sa propre action
         elif key == pygame.K_ESCAPE:
             menu.back()
+
+    def move_menu(self, menu, delta: int) -> None:
+        """Déplace le curseur du menu vers le haut ou le bas, avec un bruitage si la sélection a changé"""
+        selected = menu.selected
+        menu.move(delta)
+        if menu.selected != selected:  #pas de bruitage dans un menu à une seule option
+            self.audio_handler.play_sound("select_player")
 
     def update(self) -> None:
         """ Mise à jour de la logique du jeu et de la physique de la voiture """

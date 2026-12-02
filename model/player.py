@@ -57,7 +57,7 @@ class Player:
             if audio_controller:
                 audio_controller.play_sound("juge_rescue")
 
-    def update_progress(self, circuit: Circuit) -> None:
+    def update_progress(self, circuit: Circuit, audio_controller=None) -> None:
         """Valide le prochain point de passage, ou la ligne d'arrivée une fois tous les points franchis"""
         if self.next_checkpoint < len(circuit.checkpoints):
             checkpoint = circuit.checkpoints[self.next_checkpoint]
@@ -68,3 +68,8 @@ class Player:
             self.laps += 1
             self.next_checkpoint = 0
             self.respawn_point = circuit.finish_line.respawn_position()
+            if audio_controller and self.laps < circuit.laps:  #à l'arrivée, le modèle joue le son de fin de course
+                if self.laps == circuit.laps - 1:  #le joueur entame son dernier tour
+                    audio_controller.play_sound("last_lap")
+                else:
+                    audio_controller.play_sound("lap")
