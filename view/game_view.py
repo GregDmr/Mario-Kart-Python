@@ -1,10 +1,11 @@
 import os
 import json
 import pygame
+import cv2
 from constants import (
     WINDOW_WIDTH, WINDOW_HEIGHT, TILE_SIZE,
     COLOR_BG, COLOR_PANEL_BORDER, COLOR_HINT, STAT_MAX,
-    GameState, DEBUG, RESPAWN_DURATION, RESPAWN_FADE, UI_DIRECTORY, FPS, GO_DURATION
+    GameState, DEBUG, RESPAWN_DURATION, RESPAWN_FADE, UI_DIRECTORY, FPS, GO_DURATION, INTRO_VIDEO, INTRO_FPS
 )
 from model.game_model import GameModel
 from model.menu import Menu
@@ -13,6 +14,7 @@ MAX_VISIBLE_OPTIONS = 6  #Au-delà, la liste défile
 
 HINTS = {  #Rappel des touches propre à chaque écran
     GameState.MENU: "↑ ↓ : choisir    Entrée : valider    Echap : quitter",
+    GameState.INTRO: "Une touche : revenir au menu",
     GameState.KEYBINDS: "↑ ↓ ← → : choisir    Entrée : modifier    Echap : retour",
     GameState.TRACK_SELECT: "↑ ↓ : choisir    Entrée : choisir les personnages    Echap : retour",
     GameState.CAR_SELECT: "↑ ↓ : choisir    Entrée : valider    Echap : retour",
@@ -49,6 +51,7 @@ class GameView:
         self.hint_font = pygame.font.Font(font_path, 11)  #Police du rappel des touches
         self.previews: dict[str, pygame.Surface] = {}  #Miniatures déjà calculées, pour ne pas recharger l'image à chaque frame
         self.images: dict[str, pygame.Surface] = {}  #Images de l'interface déjà chargées
+        self.intro_finished = False  #Vrai quand la vidéo d'introduction a été lue jusqu'au bout
 
     def draw(self, model: GameModel) -> None:
         self.screen.fill(COLOR_BG)
@@ -69,6 +72,8 @@ class GameView:
             self._draw_menu(menu)
         elif model.state == GameState.LOADING:
             self._draw_loading(model.pending_track)
+        elif model.state == GameState.INTRO:
+            self._draw_intro()
 
         if model.state in HINTS:
             self._draw_hint(HINTS[model.state])
@@ -101,6 +106,27 @@ class GameView:
         rect = image.get_rect(center=center)
         self.screen.blit(image, rect)
         return rect
+
+    def start_intro(self) -> None:
+        """Ouvre la vidéo d'introduction et retient l'instant du lancement"""
+        self.intro = cv2.VideoCapture(INTRO_VIDEO)
+        self.intro_start = pygame.time.get_ticks()
+        self.intro_count = 0  #nombre d'images déjà lues
+        self.intro_image = None
+        self.intro_finished = False
+
+    def _draw_intro(self) -> None:
+        """Affiche au centre l'image de la vidéo qui correspond au temps écoulé"""
+        expected = (pygame.time.get_ticks() - self.intro_start) * INTRO_FPS // 1000  #image attendue à cet instant
+        while self.intro_count <= expected and not self.intro_finished:  #lit les images jusqu'à rattraper le temps écoulé
+            ok, frame = self.intro.read()
+            if ok:
+                self.intro_count += 1
+                self.intro_image = pygame.image.frombuffer(frame.tobytes(), (frame.shape[1], frame.shape[0]), "BGR")
+            else:
+                self.intro_finished = True
+        if self.intro_image is not None:
+            self.screen.blit(self.intro_image, self.intro_image.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2)))
 
     def _draw_menu(self, menu: Menu, panel: bool = False):
         """Dessine n'importe quel menu : titre, options, aperçu éventuel et rappel des touches"""

@@ -44,6 +44,7 @@ COUNTDOWN_DURATION = 3 * FPS  #décompte du départ : une seconde par chiffre
 GO_DURATION = FPS  #durée d'affichage du « GO », une fois la course lancée
 class GameState:
     MENU = "menu"
+    INTRO = "intro"
     KEYBINDS = "keybinds"
     TRACK_SELECT = "track_select"
     CAR_SELECT = "car_select"
@@ -91,6 +92,8 @@ CAR_SPRITE = ["01_yellow_test.png", "02_DK.png", "03_WL.png", "04_YO.png", "05_R
 CAR_SPRITES_DIRECTORY = "assets/sprites/cars"
 CAR_ICONS_DIRECTORY = "assets/sprites/icons"  #icônes du choix des personnages, même nom de fichier que le sprite
 UI_DIRECTORY = "assets/ui"  #images et police des menus, du HUD et de l'écran de fin
+INTRO_VIDEO = "assets/video/intro.mp4"  #vidéo d'introduction, lancée avec T depuis le menu principal
+INTRO_FPS = 30  #images par seconde de la vidéo d'introduction
 CAR_NAMES = ["Voiture test", "DK", "WL", "YO", "RK", "PE", "BW"]
 CHARACTER_NAMES = ["Mii", "DK", "Waluigi", "Yoshi", "RK", "Peach", "Bowser"] #noms affichés dans le menu, et préfixe des sons (même casse que les fichiers)
 SELECTABLE_CARS = [1, 2, 3, 4, 5, 6]  #indices des voitures proposées dans le menu

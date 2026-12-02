@@ -57,6 +57,14 @@ class GameController:
                 print("Plein écran non disponible")  #pour handle si pas possible de passer en plein écran sans faire crash le jeu
             return
 
+        if self.model.state == c.GameState.INTRO:  #N'importe quelle touche coupe la vidéo d'introduction
+            self.model.change_state(c.GameState.MENU)
+            return
+        if self.model.state == c.GameState.MENU and key == pygame.K_t:  #T lance la vidéo, depuis le menu principal seulement
+            self.view.start_intro()
+            self.model.change_state(c.GameState.INTRO)
+            return
+
         menu = self.model.current_menu()
         if menu is not None:  #Si on est dans un menu
             self.handle_menu_key(menu, key)
@@ -101,6 +109,9 @@ class GameController:
 
     def update(self) -> None:
         """ Mise à jour de la logique du jeu et de la physique de la voiture """
+
+        if self.model.state == c.GameState.INTRO and self.view.intro_finished:  #Fin de la vidéo d'introduction : retour au menu
+            self.model.change_state(c.GameState.MENU)
 
         # Sécurité si le jeu n'est pas en cours de course
         if self.model.state != c.GameState.RACING:
