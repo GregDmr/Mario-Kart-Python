@@ -65,6 +65,8 @@ class GameModel:
             self.menus[GameState.PAUSE].selected = 0
         if new_state == GameState.CAR_SELECT:  #Le choix commence toujours par le joueur 1
             self.menus[GameState.CAR_SELECT].set_player(0)
+            if self.audio_controller:
+                self.audio_controller.play_sound("select_player")
 
     def prepare_race(self, track_path: str):
         """Retient le circuit choisi et passe au choix des personnages"""
@@ -76,6 +78,8 @@ class GameModel:
         self.load_circuit(self.pending_track)
         self.countdown = COUNTDOWN_DURATION
         self.change_state(GameState.RACING)
+        if self.audio_controller:
+            self.audio_controller.play_sound("depart1")
 
     def restart_race(self):
         """Relance la course sur le circuit déjà chargé, sans le reconvertir"""
@@ -85,6 +89,9 @@ class GameModel:
             item.is_active = True
         self.countdown = COUNTDOWN_DURATION
         self.change_state(GameState.RACING)
+        if self.audio_controller:
+            self.audio_controller.play_sound("depart1")
+        
 
     def load_circuit(self, json_track_path: str) -> None:
         """Charge le circuit depuis son fichier JSON, prépare le rendu et fait spawner les entités."""

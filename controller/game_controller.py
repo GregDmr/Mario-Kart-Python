@@ -107,15 +107,17 @@ class GameController:
             menu.move_side(1)
         elif key == pygame.K_RETURN:
             menu.select()  #Chaque menu fait sa propre action
+            # Application du son next uniquement dans le menu et dans les commandes
+            if self.audio_handler and self.model.state in (c.GameState.MENU, c.GameState.KEYBINDS):
+                self.audio_handler.play_sound('next')
         elif key == pygame.K_ESCAPE:
             menu.back()
+            if self.audio_handler and self.model.state in (c.GameState.MENU, c.GameState.KEYBINDS):
+                self.audio_handler.play_sound('back')
 
     def move_menu(self, menu, delta: int) -> None:
         """Déplace le curseur du menu vers le haut ou le bas, avec un bruitage si la sélection a changé"""
-        selected = menu.selected
         menu.move(delta)
-        if menu.selected != selected:  #pas de bruitage dans un menu à une seule option
-            self.audio_handler.play_sound("select_player")
 
     def update(self) -> None:
         """ Mise à jour de la logique du jeu et de la physique de la voiture """
