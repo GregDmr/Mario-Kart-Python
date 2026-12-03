@@ -3,8 +3,8 @@
   "track_id": "ID_001",
   "laps": 3,
   "starting_positions": [
-    {"player_id": 1, "x": 480, "y": 670, "angle": 90},
-    {"player_id": 2, "x": 480, "y": 580, "angle": 90}
+    {"player_id": 1, "x": 620, "y": 690, "angle": 90},
+    {"player_id": 2, "x": 620, "y": 600, "angle": 90}
   ],
   "checkpoints": [
     {"x": 1143, "y": 390, "width": 276, "height": 30, "angle": 180, "respawn_x": 1295, "respawn_y": 405},

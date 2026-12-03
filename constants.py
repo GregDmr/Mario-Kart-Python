@@ -136,7 +136,7 @@ PATH_TRACKS = ASSETS_DIR / "tracks"
 
 # Sprites des items
 SPRITE_ITEMBOX = PATH_ITEMS / "sprite_itembox.webp"
-SPRITE_FAKE_ITEMBOX = PATH_ITEMS / "sprite_fake_itembox.webp"
+SPRITE_FAKEITEMBOX = PATH_ITEMS / "sprite_fake_itembox.webp"
 SPRITE_BANANA = PATH_ITEMS / "sprite_banane.webp"
 SPRITE_MUSHROOM = PATH_ITEMS / "sprite_mushroom.webp"
 SPRITE_GREEN_SHELL = PATH_ITEMS / "sprite_green_shell.webp"
