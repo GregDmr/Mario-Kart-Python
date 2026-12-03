@@ -9,6 +9,7 @@ from pygame.transform import scale
 from model.item import Bobomb
 import math
 from controller.audio_controller import AudioController
+from typing import Optional
 
 class GameModel:
     """ Représentation du modèle global du jeu """
@@ -37,7 +38,7 @@ class GameModel:
         }
 
     def is_key_used(self, key: int) -> bool:
-        """Indique si la touche sert déjà à une action de l'un des joueurs"""
+        """ Indique si la touche sert déjà à une action de l'un des joueurs"""
         for player_keys in self.keybinds:
             for keys in player_keys.values():
                 if key in keys:
@@ -49,7 +50,7 @@ class GameModel:
         self.keybinds[player][action] = [key]
 
     def reset_keybinds(self) -> None:
-        """Remet les touches par défaut, dans les mêmes dictionnaires (lus par les InputHandler)"""
+        """ Remet les touches par défaut, dans les mêmes dictionnaires (lus par les InputHandler)"""
         for player_keys, default_keys in zip(self.keybinds, DEFAULT_KEYBINDS):
             player_keys.clear()
             player_keys.update({action: list(keys) for action, keys in default_keys.items()})
@@ -59,42 +60,46 @@ class GameModel:
         return self.menus.get(self.state)  #get renvoie None si l'état n'a pas de menu (ex : RACING)
 
     def change_state(self, new_state: str):
-        """Change d'écran """
+        """ Change d'écran """
         self.state = new_state
-        if new_state == GameState.PAUSE:  #La pause s'ouvre toujours sur "Reprendre"
+        # La pause s'ouvre toujours sur "Reprendre"
+        if new_state == GameState.PAUSE: 
             self.menus[GameState.PAUSE].selected = 0
-        if new_state == GameState.CAR_SELECT:  #Le choix commence toujours par le joueur 1
+
+        #Le choix commence toujours par le joueur 1
+        if new_state == GameState.CAR_SELECT: 
             self.menus[GameState.CAR_SELECT].set_player(0)
             if self.audio_controller:
                 self.audio_controller.play_sound("select_player")
 
-    def prepare_race(self, track_path: str):
-        """Retient le circuit choisi et passe au choix des personnages"""
+    def prepare_race(self, track_path: str) -> None:
+        """ Retient le circuit choisi et passe au choix des personnages """
         self.pending_track = track_path
         self.change_state(GameState.CAR_SELECT)
 
-    def start_race(self):
-        """Charge le circuit retenu et lance la course"""
+    def start_race(self) -> None:
+        """ Charge le circuit retenu et lance la course """
         self.load_circuit(self.pending_track)
         self.countdown = COUNTDOWN_DURATION
         self.change_state(GameState.RACING)
         if self.audio_controller:
             self.audio_controller.play_sound("depart1")
 
-    def restart_race(self):
-        """Relance la course sur le circuit déjà chargé, sans le reconvertir"""
+    def restart_race(self) -> None:
+        """ Relance la course sur le circuit déjà chargé, sans le reconvertir """
+        # Réinitialisation des joueurs + items
         self.spawn_players()
         self.items = list(self.circuit.items)
         for item in self.items:
             item.is_active = True
+        
         self.countdown = COUNTDOWN_DURATION
         self.change_state(GameState.RACING)
         if self.audio_controller:
             self.audio_controller.play_sound("depart1")
-        
-
+    
     def load_circuit(self, json_track_path: str) -> None:
-        """Charge le circuit depuis son fichier JSON, prépare le rendu et fait spawner les entités."""
+        """ Charge le circuit depuis son fichier JSON, prépare le rendu et fait spawner les entités. """
 
         # Instanciation du Circuit 
         self.circuit = Circuit(json_track_path)
@@ -122,9 +127,11 @@ class GameModel:
             y = spawn["y"]
             angle = spawn.get("angle", 90)
             selected_car_index = self.chosen_cars[index]
-            self.colision_dist =0
+            self.colision_dist = 0
+
             # Instanciation de la voiture et du joueur associés
             car = Car(self.circuit, x, y, selected_car_index, angle)
+
             # Récupération du nom du perso du joueur
             char_name = CHARACTER_NAMES[selected_car_index]
             player = Player(index, car, char_name)
@@ -143,11 +150,11 @@ class GameModel:
         return math.hypot(x1 - x2, y1 - y2)
 
     def normal_vect(self, list_carpos: list,distance) -> float | None:
-            """vecteur normal entre deux voitures. Ajout sécurité division par zero """
-            (x1, y1), (x2, y2) = list_carpos
-            eps = 1e-6
-            safe_dist = distance if distance > eps else eps
-            return ((x1 - x2)/safe_dist, (y1 - y2)/safe_dist)
+        """vecteur normal entre deux voitures. Ajout sécurité division par zéro """
+        (x1, y1), (x2, y2) = list_carpos
+        eps = 1e-6
+        safe_dist = distance if distance > eps else eps
+        return ((x1 - x2)/safe_dist, (y1 - y2)/safe_dist)
 
     def update(self, audio_controller=None) -> None:
         """ Fonction de mise à jour du jeu pendant la course """
@@ -156,6 +163,7 @@ class GameModel:
         if self.state != GameState.RACING or self.circuit is None:
             return
 
+        # Gestion départ
         if self.countdown > -GO_DURATION:
             self.countdown -= 1
         if self.countdown > 0:  #départ pas encore donné : les voitures restent sur la grille
@@ -164,21 +172,31 @@ class GameModel:
         # Mise à jour de la position de la voiture et de ses propriétés internes
         list_carpos = []
         list_carpos.clear()
+
         for player in self.players:
+            # Player en train de respawn
             if player.is_respawning():
                 player.update_respawn(audio_controller)
                 continue
-            
+
+            # Mise à jour position
             player.car.update_position()
             list_carpos.append((player.car.x,player.car.y))
-            if self.circuit.is_void(player.car.x, player.car.y):  #chute dans le vide ou sortie de la carte
+
+            # Chute dans le vide ou sortie de la map
+            if self.circuit.is_void(player.car.x, player.car.y):  
                 player.start_respawn(audio_controller)
+
+            # Mise à jour des points de passages franchis par le joueur
             player.update_progress(self.circuit, audio_controller)
+
+            # Le joueur franchit la ligne d'arrivée
             if player.laps >= self.circuit.laps:
                 self.finish_race(player, audio_controller)
                 return
+
+        # Gestion de la collision des voitures  
         car_dist = self.compute_distance(list_carpos)
-        
         if car_dist is not None and car_dist < self.colision_dist:
             normal_vect = self.normal_vect(list_carpos, car_dist)
             car_a = self.players[0].car
@@ -228,33 +246,35 @@ class GameModel:
         self.items = [item for item in self.items if not item.to_remove]
 
     def finish_race(self, winner: Player, audio_controller=None) -> None:
-        """Termine la course et affiche l'écran de fin avec le nom du vainqueur"""
+        """ Termine la course et affiche l'écran de fin avec le nom du vainqueur"""
         self.menus[GameState.RESULTS].title = f"{winner.name} gagne !"
         self.change_state(GameState.RESULTS)
+
         if audio_controller:
             audio_controller.play_sound("finish_race")
 
     def respawn(self, player_index: int, audio_controller=None) -> None:
-        """Lance le retour de la voiture du joueur au dernier point de passage qu'il a franchi"""
-        if self.countdown > 0:  #pas de retour avant le départ
+        """ Lance le retour de la voiture du joueur au dernier point de passage qu'il a franchi"""
+        # Pas de retour avant le départ
+        if self.countdown > 0:  
             return
+        
         self.players[player_index].start_respawn(audio_controller)
 
     def use_item(self, player_index: int, audio_controller=None) -> None:
-        """ Le joueur utilise son objet (à compléter avec les objets) """
+        """ Le joueur utilise son objet """
         player = self.players[player_index]
+        # Si le joueur n'a pas d'item
         if player.item is None:
             return
 
-        # On récupère l'item utilisé par le jour pour savoir si on doit le déposer sur la piste
+        # On récupère l'item utilisé par le joueur pour savoir si on doit le déposer sur la piste
         drop_item = player.use_item(game_model=self, audio_controller=audio_controller)
         if drop_item:
             self.items.append(drop_item)
 
-    def get_target_for_blueshell(self, launcher_player):
-        """
-        Retourne le joueur qui doit être ciblé par la carapace bleue (lautre joueur car uniquement deux joueurs)
-        """
+    def get_target_for_blueshell(self, launcher_player) -> Optional["Player"]:
+        """ Retourne le joueur qui doit être ciblé par la carapace bleue (l'autre joueur car uniquement deux joueurs) """
         for player in self.players:
             if player != launcher_player:
                 return player
