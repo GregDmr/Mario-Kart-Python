@@ -97,8 +97,8 @@ class Car:
         centre_y = round(self.y - cosd(self.angle) * self.center_grav_x * ppm)
 
         # Dimensions de base en pixels (largeur X, longueur Y à 0°)
-        w_px = self.car_width * ppm
-        h_px = self.car_height * ppm
+        w_px = self.car_width * ppm * 0.65 #modif gameplay, rendre les hitbox moins frustrantes
+        h_px = self.car_height * ppm * 0.65
 
         # Calcul des dimensions englobantes projetées selon l'angle de la voiture
         rad = math.radians(self.angle)
