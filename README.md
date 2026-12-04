@@ -109,7 +109,7 @@ Le jeu s'ouvre dans une fenêtre de 1440 x 816 pixels, redimensionnable. Une cou
 | Tourner à droite | `D` | `→` |
 | Utiliser son objet | `Espace` | `Entrée` |
 | Klaxon | `Maj gauche` | `Maj droite` |
-| Revenir au dernier point de passage | `R` | `Ctrl droite` |
+| Revenir au dernier point de passage | `R` | `M` |
 
 `Échap` met la course en pause.
 

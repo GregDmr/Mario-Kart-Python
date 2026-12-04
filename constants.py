@@ -2,48 +2,71 @@ import pygame
 from pathlib import Path
 
 FPS = 60
-DEBUG = True
+DEBUG = False
 
 TILE_SIZE = 1
-GRID_COLS = 120*12
-GRID_ROWS = 68*12
+GRID_COLS = 120 * 12
+GRID_ROWS = 68 * 12
 
-GRAVITY = 9.81 #m/s²
+GRAVITY = 9.81  # m/s²
 
-PIXEL_PER_METER = 20#super important a définir plus tard, permet de lier la physique du modèle car avec le rendu 
+PIXEL_PER_METER = 20  # super important a définir plus tard, permet de lier la physique du modèle car avec le rendu
 
 WINDOW_WIDTH = TILE_SIZE * GRID_COLS
 WINDOW_HEIGHT = TILE_SIZE * GRID_ROWS
 
-#Propriétés des ROAD_TILES
+# Propriétés des ROAD_TILES
 
-FRICTION_COEFFS = [1.9 ,1.6,1.5,0.6,1.4,1.5,1.9] #route, herbe, mur, glace, vibreur, sable, vide (sans effet : on réapparaît)
-#facteur de résistance de chaque sol (route = 1), multiplie les 3 termes de résistance ci-dessous. Même ordre que FRICTION_COEFFS
-ROLLING_RESISTANCE = [1,3,30,0.5,2,35,1] #route, herbe, mur, glace, vibreur, sable, vide
-#résistance sur route (facteur 1) : force = const + linéaire * v + quadratique * v²
-RESISTANCE_CONST = 35 #N, force constante qui s'oppose au roulement
-RESISTANCE_LINEAR = 0.3 #N / (m/s)
-RESISTANCE_QUAD = 0.4 #N / (m/s)², air + sol
+FRICTION_COEFFS = [
+    1.9,
+    1.6,
+    1.5,
+    0.6,
+    1.4,
+    1.5,
+    1.9,
+]  # route, herbe, mur, glace, vibreur, sable, vide (sans effet : on réapparaît)
+# facteur de résistance de chaque sol (route = 1), multiplie les 3 termes de résistance ci-dessous. Même ordre que FRICTION_COEFFS
+ROLLING_RESISTANCE = [
+    1,
+    3,
+    30,
+    0.5,
+    2,
+    35,
+    1,
+]  # route, herbe, mur, glace, vibreur, sable, vide
+# résistance sur route (facteur 1) : force = const + linéaire * v + quadratique * v²
+RESISTANCE_CONST = 35  # N, force constante qui s'oppose au roulement
+RESISTANCE_LINEAR = 0.3  # N / (m/s)
+RESISTANCE_QUAD = 0.4  # N / (m/s)², air + sol
 
-#Coefficients de la Magic Tire Equation
+# Coefficients de la Magic Tire Equation
 PACEJKA_B_LONG = 10
 PACEJKA_C_LONG = 1.4
 PACEJKA_E_LONG = -1
 PACEJKA_B_LAT = 10
-PACEJKA_C_LAT = 1.3 #palier à environ 0.89 du pic
-PACEJKA_E_LAT = -2.2 #place le pic à un glissement d'environ 0.15, comme en longitudinal
+PACEJKA_C_LAT = 1.3  # palier à environ 0.89 du pic
+PACEJKA_E_LAT = (
+    -2.2
+)  # place le pic à un glissement d'environ 0.15, comme en longitudinal
 
-#Modèle transitoire du pneu (déformation du patch de contact)
-RELAX_LENGTH = 0.3 #m, distance roulée pour atteindre 63% de la force
-RELAX_SPEED_MIN = 1.0 #m/s, sous cette vitesse la déformation se dissipe quand meme lentement
-MAX_SLIP = 0.2 #glissement max stocké dans le patch (pic de Pacejka vers 0.15)
-#Retour au dernier point de passage (touche ou chute dans le vide), en images
-RESPAWN_DURATION = 2 * FPS  #le kart disparaît pendant 2 s
-RESPAWN_FADE = FPS // 2  #durée du fondu de disparition, puis de celui de réapparition
-COUNTDOWN_DURATION = 3 * FPS  #décompte du départ : une seconde par chiffre
-GO_DURATION = FPS  #durée d'affichage du « GO », une fois la course lancée
+# Modèle transitoire du pneu (déformation du patch de contact)
+RELAX_LENGTH = 0.3  # m, distance roulée pour atteindre 63% de la force
+RELAX_SPEED_MIN = (
+    1.0  # m/s, sous cette vitesse la déformation se dissipe quand meme lentement
+)
+MAX_SLIP = 0.2  # glissement max stocké dans le patch (pic de Pacejka vers 0.15)
+# Retour au dernier point de passage (touche ou chute dans le vide), en images
+RESPAWN_DURATION = 2 * FPS  # le kart disparaît pendant 2 s
+RESPAWN_FADE = FPS // 2  # durée du fondu de disparition, puis de celui de réapparition
+COUNTDOWN_DURATION = 3 * FPS  # décompte du départ : une seconde par chiffre
+GO_DURATION = FPS  # durée d'affichage du « GO », une fois la course lancée
+
+
 class GameState:
     """États possibles du jeu, un par écran"""
+
     MENU = "menu"
     INTRO = "intro"
     KEYBINDS = "keybinds"
@@ -61,41 +84,153 @@ COLOR_BG = (15, 15, 25)
 COLOR_PANEL_BORDER = (60, 60, 100)
 COLOR_HINT = (150, 150, 170)
 
-#Charactéristiques des voitures : [voiture test jaune, DK, WL, YO, RK, PE, BW]
-#voiture test = petite sportive, karts = karts haut de gamme (rapport poids/puissance élevé, CG bas, empattement court)
-RWD = [1,1,1,1,1,0,1] #bool, true si propulsion, false si traction
-STEERING_VELOCITY = [0.1,0.12,0.14,0.16,0.13,0.15,0.11] #Vitesse de rotation du volant, valeur sans unité
-STEERING_RANGE = [0.6,0.5,0.5,0.5,0.5,0.5,0.5] #angle max de rotation des roues , RADIAN
-STEERING_SPEED_REF = 12 #vitesse (m/s) à laquelle le braquage est divisé par 2
-WHEEL_BASE = [2.8,1.0,1.0,1.0,1.0,0.95,1.0] #entraxe des roues longitudinal, METRE
-WHEEL_TRACK = [1.65,1.15,1.15,1.15,1.3,1.3,1.4] #entraxe des roues latéral, METRE
-WHEEL_DRAW_OFFSET = [0,0.28,0.22,0.3,0.3,0.3,0.28] #m, décalage vers l'avant des roues dessinées sur le sprite, purement visuel
-MAX_ENGINE_TORQUE = [250,125,117,106,122,104,135] #couple max du moteur , N * m
-MAX_BRAKING_TORQUE = [950,275,255,230,268,229,297]
-BRAKE_BIAS_FRONT = 0.8 #part du freinage sur l'essieu avant (0.5 = répartition égale), élevé pour que l'arrière ne bloque pas en premier
-CENTER_GRAVITY_Z = [0.45,0.2,0.2,0.2,0.2,0.19,0.22] #hauteur du CG en m
-CENTER_GRAVITY_X = [0.05,-0.1,-0.1,-0.12,-0.1,0.05,-0.12] #position longitudinale du CG a partir du centre geométrique de la voiture (pos ou neg), PE vers l'avant car traction
-MASS = [900,195,180,165,190,160,215]  #masse en kg (pilote compris pour les karts)
-CAR_WIDTH = [2,1.5,1.5,1.5,1.5,1.5,1.5] #m
-CAR_HEIGHT = [4.7,2,2.5,2,2,2,2]#m, sprites en 60x80 (WL en 60x100)
-COLISION_RADIUS = [22,16,16,16,16,16,16] #px, cercle de collision entre voitures : un peu au-dessus de la demi-largeur, donc trop court sur la longueur (voulu)
-WHEEL_LENGTH = [0.65,0.38,0.38,0.38,0.38,0.38,0.42] #m, taille de la roue vue de dessus, dans le sens de roulage
-WHEEL_WIDTH = [0.25,0.25,0.25,0.25,0.25,0.25,0.3] #m
-TIRE_RADIUS = [0.3,0.15,0.15,0.15,0.15,0.15,0.15] #m, rayon de roulement (sert au glissement et au régime moteur)
-WHEEL_INERTIA = [1.2,0.3,0.3,0.3,0.3,0.3,0.3] #KG * m², inertie d'une roue en rotation
-FINAL_DRIVE = [4,2,2,2,2,2,2] #rapport de transmission moteur -> roues, proportionnel au rayon pour garder la même vitesse max et la même force aux roues
-CAR_IZZ = [1100,72,68,60,72,60,84] #KG * m²
-CAR_SPRITE = ["01_yellow_test.png", "02_DK.png", "03_WL.png", "04_YO.png", "05_RK.png", "06_PE.png", "07_BW.png"]
+# Charactéristiques des voitures : [voiture test jaune, DK, WL, YO, RK, PE, BW]
+# voiture test = petite sportive, karts = karts haut de gamme (rapport poids/puissance élevé, CG bas, empattement court)
+RWD = [1, 1, 1, 1, 1, 0, 1]  # bool, true si propulsion, false si traction
+STEERING_VELOCITY = [
+    0.1,
+    0.12,
+    0.14,
+    0.16,
+    0.13,
+    0.15,
+    0.11,
+]  # Vitesse de rotation du volant, valeur sans unité
+STEERING_RANGE = [
+    0.6,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+]  # angle max de rotation des roues , RADIAN
+STEERING_SPEED_REF = 12  # vitesse (m/s) à laquelle le braquage est divisé par 2
+WHEEL_BASE = [
+    2.8,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.95,
+    1.0,
+]  # entraxe des roues longitudinal, METRE
+WHEEL_TRACK = [
+    1.65,
+    1.15,
+    1.15,
+    1.15,
+    1.3,
+    1.3,
+    1.4,
+]  # entraxe des roues latéral, METRE
+WHEEL_DRAW_OFFSET = [
+    0,
+    0.28,
+    0.22,
+    0.3,
+    0.3,
+    0.3,
+    0.28,
+]  # m, décalage vers l'avant des roues dessinées sur le sprite, purement visuel
+MAX_ENGINE_TORQUE = [250, 125, 117, 106, 122, 104, 135]  # couple max du moteur , N * m
+MAX_BRAKING_TORQUE = [950, 275, 255, 230, 268, 229, 297]
+BRAKE_BIAS_FRONT = 0.8  # part du freinage sur l'essieu avant (0.5 = répartition égale), élevé pour que l'arrière ne bloque pas en premier
+CENTER_GRAVITY_Z = [0.45, 0.2, 0.2, 0.2, 0.2, 0.19, 0.22]  # hauteur du CG en m
+CENTER_GRAVITY_X = [
+    0.05,
+    -0.1,
+    -0.1,
+    -0.12,
+    -0.1,
+    0.05,
+    -0.12,
+]  # position longitudinale du CG a partir du centre geométrique de la voiture (pos ou neg), PE vers l'avant car traction
+MASS = [
+    900,
+    195,
+    180,
+    165,
+    190,
+    160,
+    215,
+]  # masse en kg (pilote compris pour les karts)
+CAR_WIDTH = [2, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]  # m
+CAR_HEIGHT = [4.7, 2, 2.5, 2, 2, 2, 2]  # m, sprites en 60x80 (WL en 60x100)
+COLISION_RADIUS = [
+    22,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+]  # px, cercle de collision entre voitures : un peu au-dessus de la demi-largeur, donc trop court sur la longueur (voulu)
+WHEEL_LENGTH = [
+    0.65,
+    0.38,
+    0.38,
+    0.38,
+    0.38,
+    0.38,
+    0.42,
+]  # m, taille de la roue vue de dessus, dans le sens de roulage
+WHEEL_WIDTH = [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.3]  # m
+TIRE_RADIUS = [
+    0.3,
+    0.15,
+    0.15,
+    0.15,
+    0.15,
+    0.15,
+    0.15,
+]  # m, rayon de roulement (sert au glissement et au régime moteur)
+WHEEL_INERTIA = [
+    1.2,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+]  # KG * m², inertie d'une roue en rotation
+FINAL_DRIVE = [
+    4,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+]  # rapport de transmission moteur -> roues, proportionnel au rayon pour garder la même vitesse max et la même force aux roues
+CAR_IZZ = [1100, 72, 68, 60, 72, 60, 84]  # KG * m²
+CAR_SPRITE = [
+    "01_yellow_test.png",
+    "02_DK.png",
+    "03_WL.png",
+    "04_YO.png",
+    "05_RK.png",
+    "06_PE.png",
+    "07_BW.png",
+]
 CAR_SPRITES_DIRECTORY = "assets/sprites/cars"
-CAR_ICONS_DIRECTORY = "assets/sprites/icons"  #icônes du choix des personnages, même nom de fichier que le sprite
-UI_DIRECTORY = "assets/ui"  #images et police des menus, du HUD et de l'écran de fin
-#vidéo d'introduction en deux parties : l'ouverture, jouée seule au lancement du jeu, puis la suite ; T rejoue les deux depuis le menu principal
+CAR_ICONS_DIRECTORY = "assets/sprites/icons"  # icônes du choix des personnages, même nom de fichier que le sprite
+UI_DIRECTORY = "assets/ui"  # images et police des menus, du HUD et de l'écran de fin
+# vidéo d'introduction en deux parties : l'ouverture, jouée seule au lancement du jeu, puis la suite ; T rejoue les deux depuis le menu principal
 INTRO_VIDEOS = ["assets/video/intro_ouverture.mp4", "assets/video/intro_suite.mp4"]
-INTRO_FPS = 30  #images par seconde de la vidéo d'introduction
+INTRO_FPS = 30  # images par seconde de la vidéo d'introduction
 CAR_NAMES = ["Voiture test", "DK", "WL", "YO", "RK", "PE", "BW"]
-CHARACTER_NAMES = ["Mii", "DK", "Waluigi", "Yoshi", "RK", "Peach", "Bowser"] #noms affichés dans le menu, et préfixe des sons (même casse que les fichiers)
-SELECTABLE_CARS = [1, 2, 3, 4, 5, 6]  #indices des voitures proposées dans le menu
-#statistiques sur 10 affichées dans le choix des personnages (provisoires, sans effet sur la physique)
+CHARACTER_NAMES = [
+    "Mii",
+    "DK",
+    "Waluigi",
+    "Yoshi",
+    "RK",
+    "Peach",
+    "Bowser",
+]  # noms affichés dans le menu, et préfixe des sons (même casse que les fichiers)
+SELECTABLE_CARS = [1, 2, 3, 4, 5, 6]  # indices des voitures proposées dans le menu
+# statistiques sur 10 affichées dans le choix des personnages (provisoires, sans effet sur la physique)
 CAR_STATS = [
     {"Vitesse": 9, "Accélération": 6, "Poids": 10, "Maniabilité": 3},
     {"Vitesse": 8, "Accélération": 5, "Poids": 9, "Maniabilité": 4},
@@ -107,23 +242,26 @@ CAR_STATS = [
 ]
 STAT_MAX = 10
 
-#Touches par défaut de chaque joueur (action -> touches)
+# Touches par défaut de chaque joueur (action -> touches)
 DEFAULT_KEYBINDS = [
-    {"accelerate": [pygame.K_z, pygame.K_w], 
-     "decelerate": [pygame.K_s],
-     "turn_left": [pygame.K_q, pygame.K_a], 
-     "turn_right": [pygame.K_d], 
-     "use_item": [pygame.K_SPACE],
-     "klaxon": [pygame.K_LSHIFT],
-     "respawn": [pygame.K_r]},
-    
-    {"accelerate": [pygame.K_UP], 
-     "decelerate": [pygame.K_DOWN],
-     "turn_left": [pygame.K_LEFT],
-     "turn_right": [pygame.K_RIGHT], 
-     "use_item": [pygame.K_RETURN],
-     "klaxon": [pygame.K_RSHIFT],
-     "respawn": [pygame.K_RCTRL]}
+    {
+        "accelerate": [pygame.K_z, pygame.K_w],
+        "decelerate": [pygame.K_s],
+        "turn_left": [pygame.K_q, pygame.K_a],
+        "turn_right": [pygame.K_d],
+        "use_item": [pygame.K_SPACE],
+        "klaxon": [pygame.K_LSHIFT],
+        "respawn": [pygame.K_r],
+    },
+    {
+        "accelerate": [pygame.K_UP],
+        "decelerate": [pygame.K_DOWN],
+        "turn_left": [pygame.K_LEFT],
+        "turn_right": [pygame.K_RIGHT],
+        "use_item": [pygame.K_RETURN],
+        "klaxon": [pygame.K_RSHIFT],
+        "respawn": [pygame.K_m],
+    },
 ]
 
 # -- PATH --
