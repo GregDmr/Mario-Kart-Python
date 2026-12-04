@@ -263,10 +263,11 @@ Classes principales :
 
 - [ ] Traduction / explication du sujet :
 - [ ] Conception :
-- [ ] Code :
+- [X] Code :
 - [ ] Débogage :
 - [X] Commentaires et docstrings :
-- [ ] Diagramme UML :
+- [X] Diagramme UML :
+- [X] Génération d'assets
 
 ## Membres du groupe
 
