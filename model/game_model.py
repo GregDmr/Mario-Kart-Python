@@ -69,8 +69,7 @@ class GameModel:
         #Le choix commence toujours par le joueur 1
         if new_state == GameState.CAR_SELECT: 
             self.menus[GameState.CAR_SELECT].set_player(0)
-            if self.audio_controller:
-                self.audio_controller.play_sound("select_player")
+            self.audio_controller.play_sound("select_player")
 
     def prepare_race(self, track_path: str) -> None:
         """ Retient le circuit choisi et passe au choix des personnages """
@@ -82,8 +81,7 @@ class GameModel:
         self.load_circuit(self.pending_track)
         self.countdown = COUNTDOWN_DURATION
         self.change_state(GameState.RACING)
-        if self.audio_controller:
-            self.audio_controller.play_sound("depart1")
+        self.audio_controller.play_sound("depart1")
 
     def restart_race(self) -> None:
         """ Relance la course sur le circuit déjà chargé, sans le reconvertir """
@@ -95,8 +93,7 @@ class GameModel:
         
         self.countdown = COUNTDOWN_DURATION
         self.change_state(GameState.RACING)
-        if self.audio_controller:
-            self.audio_controller.play_sound("depart1")
+        self.audio_controller.play_sound("depart1")
     
     def load_circuit(self, json_track_path: str) -> None:
         """ Charge le circuit depuis son fichier JSON, prépare le rendu et fait spawner les entités. """
@@ -156,7 +153,7 @@ class GameModel:
         safe_dist = distance if distance > eps else eps
         return ((x1 - x2)/safe_dist, (y1 - y2)/safe_dist)
 
-    def update(self, audio_controller=None) -> None:
+    def update(self, audio_controller) -> None:
         """ Fonction de mise à jour du jeu pendant la course """
 
         # Sécurité si le jeu n'est pas en cours de course ou si aucun circuit n'est chargé
@@ -205,7 +202,7 @@ class GameModel:
             # Si un des deux joueur est sous étoile
             if car_a.is_invincible and not car_b.is_invincible:
                 car_b.big_hit()
-                if audio_controller and car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
+                if car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
                     audio_controller.play_sound("star_hit")
                     audio_controller.play_sound(f"{self.players[1].character_name}_damage")
                     car_a.timer_collision_sound = 0.3  # Durée d'attente avant de rejouer le son
@@ -213,7 +210,7 @@ class GameModel:
 
             elif car_b.is_invincible and not car_a.is_invincible:
                 car_a.big_hit()
-                if audio_controller and car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
+                if car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
                     audio_controller.play_sound("star_hit")
                     audio_controller.play_sound(f"{self.players[0].character_name}_damage")
                     car_a.timer_collision_sound = 0.3  # Durée d'attente avant de rejouer le son
@@ -223,7 +220,7 @@ class GameModel:
             else:
                 car_a.car_colision(normal_vect, car_b.mass)
                 car_b.car_colision((-normal_vect[0], -normal_vect[1]), car_a.mass)
-                if audio_controller and car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
+                if car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
                     # Si les deux voitures sont sous étoiles on mets
                     if car_a.is_invincible and car_b.is_invincible:
                         audio_controller.play_sound("star_hit")
@@ -245,15 +242,14 @@ class GameModel:
         # Nettoyage de la liste d'items suivant le booléen to_remove
         self.items = [item for item in self.items if not item.to_remove]
 
-    def finish_race(self, winner: Player, audio_controller=None) -> None:
+    def finish_race(self, winner: Player, audio_controller) -> None:
         """ Termine la course et affiche l'écran de fin avec le nom du vainqueur"""
         self.menus[GameState.RESULTS].title = f"{winner.name} gagne !"
         self.change_state(GameState.RESULTS)
 
-        if audio_controller:
-            audio_controller.play_sound("finish_race")
+        audio_controller.play_sound("finish_race")
 
-    def respawn(self, player_index: int, audio_controller=None) -> None:
+    def respawn(self, player_index: int, audio_controller) -> None:
         """ Lance le retour de la voiture du joueur au dernier point de passage qu'il a franchi"""
         # Pas de retour avant le départ
         if self.countdown > 0:  
@@ -261,7 +257,7 @@ class GameModel:
         
         self.players[player_index].start_respawn(audio_controller)
 
-    def use_item(self, player_index: int, audio_controller=None) -> None:
+    def use_item(self, player_index: int, audio_controller) -> None:
         """ Le joueur utilise son objet """
         player = self.players[player_index]
         # Si le joueur n'a pas d'item

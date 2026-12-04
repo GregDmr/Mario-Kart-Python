@@ -1,6 +1,6 @@
 from model.road_tile import RoadTile
 from constants import TILE_SIZE
-import json 
+import json
 import os
 from tools.track_converter import convert_track
 from model.item import ItemBox, BoostPad, OilSpill
@@ -21,7 +21,7 @@ class Circuit:
         self.track_id = config.get("track_id")
         self.name = config.get("track_name", "Circuit")
         self.starting_positions = config.get("starting_positions", [])
-        
+
         # Chargement des items via la méthode définie
         self.items = self.load_items(config)
 
@@ -41,7 +41,9 @@ class Circuit:
         # Conversion en matrice 2D d'objets RoadTile
         self.grid: list[list[RoadTile]] = [
             [
-                RoadTile(col=col_idx, row=row_idx, road_type=type_grid[row_idx][col_idx])
+                RoadTile(
+                    col=col_idx, row=row_idx, road_type=type_grid[row_idx][col_idx]
+                )
                 for col_idx in range(len(type_grid[0]))
             ]
             for row_idx in range(len(type_grid))
@@ -53,27 +55,39 @@ class Circuit:
 
     def load_items(self, config):
         """Chargement des items indiqués pour chaque circuit dans le JSON"""
-        class_to_key = {ItemBox: "item_boxes", BoostPad: "boost_pads",OilSpill: "oil_spills"}
+        class_to_key = {
+            ItemBox: "item_boxes",
+            BoostPad: "boost_pads",
+            OilSpill: "oil_spills",
+        }
         liste_items = []
         for cls, json_key in class_to_key.items():
             for data in config.get(json_key, []):
                 liste_items.append(cls(**data))
         return liste_items
-    
+
     def read_checkpoint(self, data: dict) -> Checkpoint:
         """Crée un Checkpoint à partir de sa description dans le JSON"""
-        return Checkpoint(data["x"], data["y"], data["width"], data["height"], data["angle"], data["respawn_x"], data["respawn_y"])
+        return Checkpoint(
+            data["x"],
+            data["y"],
+            data["width"],
+            data["height"],
+            data["angle"],
+            data["respawn_x"],
+            data["respawn_y"],
+        )
 
     def get_tile(self, col: int, row: int) -> RoadTile | None:
-        """ Récupération d'une tuile, va servir à déterminer l'interaction voiture / sol """
+        """Récupération d'une tuile, va servir à déterminer l'interaction voiture / sol"""
 
         # On vérifie si la tuile est bien dans la matrice 2D
         if 0 <= row < self.rows and 0 <= col < self.cols:
             return self.grid[row][col]
-        return None 
+        return None
 
     def get_tile_at_pixel(self, px: float, py: float) -> RoadTile | None:
-        """ Permet de récupérer la tuile correspondant à une coordonnée (x,y) """
+        """Permet de récupérer la tuile correspondant à une coordonnée (x,y)"""
 
         # On recalcule la cooordonnée de la tuile
         col = int(px // TILE_SIZE)
@@ -82,24 +96,24 @@ class Circuit:
         # On récupère la tuile associée à (x,y)
         return self.get_tile(col, row)
 
-    def is_wall(self, px: float, py:float) -> bool:
-        """ Vérifie si la position (px, py) en pixel touche un mur (mur = 2 selon track_converter)"""
-        tile = self.get_tile_at_pixel(px,py)
+    def is_wall(self, px: float, py: float) -> bool:
+        """Vérifie si la position (px, py) en pixel touche un mur (mur = 2 selon track_converter)"""
+        tile = self.get_tile_at_pixel(px, py)
         if tile is None:
             return True
         return tile.road_type == 2
 
     def is_void(self, px: float, py: float) -> bool:
-        """ Vérifie si la position (px, py) en pixel est dans le vide (vide = 6 selon track_converter) ou hors de la carte"""
+        """Vérifie si la position (px, py) en pixel est dans le vide (vide = 6 selon track_converter) ou hors de la carte"""
         tile = self.get_tile_at_pixel(px, py)
         if tile is None:
             return True
         return tile.road_type == 6
-    
+
     def pixel_width(self) -> int:
-        """ Calcule et retourne la largeur totale du circuit en pixels """
+        """Calcule et retourne la largeur totale du circuit en pixels"""
         return self.cols * TILE_SIZE
 
     def pixel_height(self) -> int:
-        """ Calcule et retourne la hauteur totale du circuit en pixels """
+        """Calcule et retourne la hauteur totale du circuit en pixels"""
         return self.rows * TILE_SIZE

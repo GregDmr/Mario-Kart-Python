@@ -41,11 +41,11 @@ class Item(ABC):
         self.cooldown_delay = 0.0
 
     @abstractmethod
-    def collision(self, player=None, audio_controller=None) -> None:
+    def collision(self, player, audio_controller) -> None:
         """ Méthode abstraite : collision à définir pour chaque item."""
         pass
 
-    def update(self, circuit=None, audio_controller=None) -> None:
+    def update(self, circuit, audio_controller) -> None:
         """
         Décrémentation du timer
         """
@@ -65,7 +65,7 @@ class Item(ABC):
                 # Affichage hitbox pour debug (surface, couleur RGB, rectangle, épaisseur du contour)
                 pygame.draw.rect(surface, (255, 0, 0), self.rect, 1)
 
-    def use(self, player, audio_controller=None, game_model=None) -> Optional["Item"]:
+    def use(self, player, audio_controller, game_model) -> Optional["Item"]:
         """
         Méthode déclenchée lors de l'utilisation de l'item depuis l'inventaire.
         À surcharger dans les sous-classes d'items consommables (carapaces, bananes, champignons, etc.).
@@ -87,7 +87,7 @@ class ItemBox(Item):
         # Durée avant réapparition du cube
         self.respawn_delay = 3.0
 
-    def update(self, circuit=None, audio_controller=None) -> None:
+    def update(self, circuit, audio_controller) -> None:
         """ Décrémentation du timer et réactivation de is_active si le timer est écoulé"""
         # Utilisation de la fonction update de la classe abstraite pour la mise à jour du timer
         super().update(circuit=circuit, audio_controller=audio_controller)
@@ -96,7 +96,7 @@ class ItemBox(Item):
             self.is_active = True
 
         
-    def collision(self, player=None, audio_controller=None) -> None:
+    def collision(self, player, audio_controller) -> None:
         """
         Gestion collision entre itembox et kart uniquement
         """
@@ -108,14 +108,12 @@ class ItemBox(Item):
         if player.item is None:
             # On lui donne un item aléatoirement
             self.give_random_item(player)
-            if audio_controller:
-                # On joue le son qui casse le cube et donne un item
-                audio_controller.play_sound("get_item")
+            # On joue le son qui casse le cube et donne un item
+            audio_controller.play_sound("get_item")
         # Si le joueur a déjà un item
         else:
-            if audio_controller:
-                # On joue le son du cube qui se casse uniquement
-                audio_controller.play_sound("break_itembox")
+            # On joue le son du cube qui se casse uniquement
+            audio_controller.play_sound("break_itembox")
                 
         # On passe le cube en inactif
         self.is_active = False
@@ -141,20 +139,19 @@ class Mushroom(Item):
         super().__init__(x, y, image_path=c.SPRITE_MUSHROOM)
         self.name = "Mushroom"
 
-    def collision(self, player, audio_controller=None) -> None:
+    def collision(self, player, audio_controller) -> None:
         """Aucun effet : le champignon n'est pas posé sur la piste"""
         # Pas de collision prévue pour l'instant pour cette item 
         pass
 
-    def use(self, player, audio_controller=None, game_model=None) -> None:
+    def use(self, player, audio_controller, game_model) -> None:
         """ Applique le boost du champignon avec un son """
         # Application de l'effet du boost sur le kart du joueur
         player.car.boost()
 
         # Son du boost
-        if audio_controller:
-            audio_controller.play_sound("kart_boost")
-            audio_controller.play_sound(f"{player.character_name}_boost")
+        audio_controller.play_sound("kart_boost")
+        audio_controller.play_sound(f"{player.character_name}_boost")
 
 class FakeItemBox(Item):
     """ Faux ItemBox : stop le kart si collision """
@@ -163,32 +160,29 @@ class FakeItemBox(Item):
         super().__init__(x, y, image_path=c.SPRITE_FAKEITEMBOX)
         self.name = "Fake_ItemBox"
 
-    def collision(self, player, audio_controller=None) -> None:
+    def collision(self, player, audio_controller) -> None:
         """Percute le joueur qui touche le faux cube, sauf s'il est invincible, puis retire le cube"""
         
         # Si le joueur est sous étoile
         if player.car.is_invincible:
             self.to_remove=True
-            if audio_controller:
-                audio_controller.play_sound("collision_item_while_star")
+            audio_controller.play_sound("collision_item_while_star")
             return 
 
         # Activation de l'effet sur la voiture du joueur
         player.car.big_hit()
 
         # Bruitage du choc
-        if audio_controller:
-            audio_controller.play_sound("break_fake_itembox") 
-            audio_controller.play_sound(f"{player.character_name}_damage")
+        audio_controller.play_sound("break_fake_itembox") 
+        audio_controller.play_sound(f"{player.character_name}_damage")
 
         # Désactivation de l'item
         self.to_remove = True
 
-    def use(self, player, audio_controller=None, game_model=None) -> Optional["Item"]: 
+    def use(self, player, audio_controller, game_model) -> Optional["Item"]: 
         """Pose un faux cube derrière le kart du joueur"""
-        if audio_controller:
-            audio_controller.play_sound("drop_fake_itembox")
-            audio_controller.play_sound(f"{player.character_name}_use_item")
+        audio_controller.play_sound("drop_fake_itembox")
+        audio_controller.play_sound(f"{player.character_name}_use_item")
 
         # Distance d'apparition derrière le kart
         car_length = player.car.car_height 
@@ -213,31 +207,28 @@ class Banana(Item):
         super().__init__(x, y, image_path=c.SPRITE_BANANA)
         self.name = "Banana"
 
-    def collision(self, player, audio_controller=None) -> None:
+    def collision(self, player, audio_controller) -> None:
         """Fait glisser le joueur qui roule sur la banane, sauf s'il est invincible, puis retire la banane"""
 
         # Si le joueur est sous étoile
         if player.car.is_invincible:
             self.to_remove=True
-            if audio_controller:
-                audio_controller.play_sound("collision_item_while_star")
+            audio_controller.play_sound("collision_item_while_star")
             return 
 
         # Activation de l'effet sur la voiture du joueur
         player.car.slide()
         
         # Bruitage du choc
-        if audio_controller:
-            audio_controller.play_sound(f"{player.character_name}_damage")
+        audio_controller.play_sound(f"{player.character_name}_damage")
         
         # Désactivation de l'item
         self.to_remove = True
 
-    def use(self, player, audio_controller=None, game_model=None) -> Optional["Item"]:
+    def use(self, player, audio_controller, game_model) -> Optional["Item"]:
         """ Calcul la position du drop de la banane et renvoie l'instance au game_model """
-        if audio_controller:
-            audio_controller.play_sound("drop_banana")
-            audio_controller.play_sound(f"{player.character_name}_use_item")
+        audio_controller.play_sound("drop_banana")
+        audio_controller.play_sound(f"{player.character_name}_use_item")
 
         # Distance d'apparition derrière le kart (marge de 50px)
         car_length = player.car.car_height 
@@ -275,7 +266,7 @@ class GreenShell(Item):
         self.bounces_left = 5
         self.to_remove = False
 
-    def update(self, circuit = None, audio_controller = None) -> None:
+    def update(self, circuit, audio_controller) -> None:
         """ Déplacement en ligne droite + rebond sur les murs + chute dans le vide """
         # Carapace inactive 
         if not self.is_active:
@@ -289,8 +280,7 @@ class GreenShell(Item):
         # Vérification si la carapace tombe dans le vide
         if circuit.is_void(self.pos.x, self.pos.y):
             self.to_remove = True
-            if audio_controller:
-                audio_controller.play_sound("greenshell_break")
+            audio_controller.play_sound("greenshell_break")
             return
 
         # --- Axe X ---
@@ -327,14 +317,12 @@ class GreenShell(Item):
         if bounce:
             if self.bounces_left <= 0:
                 self.to_remove = True
-                if audio_controller:
-                    audio_controller.play_sound("greenshell_break")
+                audio_controller.play_sound("greenshell_break")
             else:
-                if audio_controller:
-                    audio_controller.play_sound("greenshell_bounce")
+                audio_controller.play_sound("greenshell_bounce")
 
 
-    def collision(self, player, audio_controller=None) -> None:
+    def collision(self, player, audio_controller) -> None:
         """Percute le joueur touché, sauf s'il est invincible, puis retire la carapace"""
         # Est toujours censé être active (a retirer ou laisser pour la sécurité ?)
         if not self.is_active:
@@ -343,16 +331,14 @@ class GreenShell(Item):
         # Si le joueur est sous étoile
         if player.car.is_invincible:
             self.to_remove=True
-            if audio_controller:
-                audio_controller.play_sound("collision_item_while_star")
+            audio_controller.play_sound("collision_item_while_star")
             return 
 
         # Effet sur le joueur touché
         player.car.big_hit()
                 
-        if audio_controller:
-            audio_controller.play_sound("collision_greenshell") 
-            audio_controller.play_sound(f"{player.character_name}_damage")
+        audio_controller.play_sound("collision_greenshell") 
+        audio_controller.play_sound(f"{player.character_name}_damage")
                 
         self.is_active = False
         self.to_remove = True
@@ -384,11 +370,10 @@ class GreenShell(Item):
         # Synchronisation de la hitbox au point de spawn
         self.rect.center = (int(self.pos.x), int(self.pos.y))
 
-    def use(self, player, audio_controller=None, game_model=None) -> Optional["Item"]:
+    def use(self, player, audio_controller, game_model) -> Optional["Item"]:
         """Lance une carapace verte devant le kart du joueur"""
-        if audio_controller:
-            audio_controller.play_sound("drop_greenshell")
-            audio_controller.play_sound(f"{player.character_name}_use_item")
+        audio_controller.play_sound("drop_greenshell")
+        audio_controller.play_sound(f"{player.character_name}_use_item")
 
         # Instanciation carapace
         shell = GreenShell()
@@ -444,7 +429,7 @@ class BlueShell(Item):
         car_speed = player.car.calcul_vitesse_abs()
         self.speed = max(self.speed_min, min(car_speed + 2.0, self.speed_max))
 
-    def update(self, circuit=None, audio_controller=None) -> None:
+    def update(self, circuit, audio_controller) -> None:
         """Mise à jour de la trajectoire par asservissement angulaire à chaque frame."""
         if not self.is_active:
             return
@@ -477,29 +462,26 @@ class BlueShell(Item):
         self.rect.center = (int(self.pos.x), int(self.pos.y))
 
 
-    def collision(self, player, audio_controller=None) -> None:
+    def collision(self, player, audio_controller) -> None:
         """ Collision blue shell et joueur. Le lanceur peut etre touché"""
         # Si le joueur est sous étoile
         if player.car.is_invincible:
             self.to_remove=True
-            if audio_controller:
-                audio_controller.play_sound("collision_item_while_star")
+            audio_controller.play_sound("collision_item_while_star")
             return 
         
         # Effet sur le joueur touché
         player.car.big_hit()
 
-        if audio_controller:
-            audio_controller.play_sound("explosion_nuke")
-            audio_controller.play_sound(f"{player.character_name}_damage")  
+        audio_controller.play_sound("explosion_nuke")
+        audio_controller.play_sound(f"{player.character_name}_damage")  
 
         self.to_remove = True
 
-    def use(self, player,  audio_controller=None, game_model=None) -> Optional["Item"]:
+    def use(self, player,  audio_controller, game_model) -> Optional["Item"]:
         """Déclenche le tir depuis le menu d'items"""
-        if audio_controller:
-            audio_controller.play_sound("drop_blueshell")
-            audio_controller.play_sound(f"{player.character_name}_use_item")
+        audio_controller.play_sound("drop_blueshell")
+        audio_controller.play_sound(f"{player.character_name}_use_item")
 
         # Détermination du joueur cible à l'aide d'une méthode implémenté dans game_model qui a accès au joueur
         target_player = game_model.get_target_for_blueshell(player)
@@ -517,18 +499,17 @@ class Star(Item):
         super().__init__(x, y, image_path=c.SPRITE_STAR)
         self.name = "Star"
 
-    def collision(self, player, audio_controller=None) -> None:
+    def collision(self, player, audio_controller) -> None:
         """Aucun effet : l'étoile n'est jamais posée sur la piste"""
         # Pas de collision prévue pour cette item car jamais sur le circuit directement, active un état spécial pour le joueur
         pass
 
-    def use(self, player, audio_controller=None, game_model=None) -> None:
+    def use(self, player, audio_controller, game_model) -> None:
         """Active l'effet de l'étoile sur le kart du joueur"""
         player.car.special_effect()
 
-        if audio_controller:
-            audio_controller.play_sound("use_star")
-            audio_controller.play_sound(f"{player.character_name}_happy")  
+        audio_controller.play_sound("use_star")
+        audio_controller.play_sound(f"{player.character_name}_happy")  
 
 class Bobomb(Item):
     """Bombe : posée derrière le kart, elle dérive puis explose au contact d'un kart, d'un mur ou à la fin de son compte à rebours"""
@@ -553,7 +534,7 @@ class Bobomb(Item):
         # Coefficient de frottement synthétique pour stabiliser le mouvement brownien
         self.friction = 0.95
 
-    def update(self, circuit=None, audio_controller=None) -> None:
+    def update(self, circuit, audio_controller) -> None:
         """Fait dériver la bombe au hasard ; elle disparaît dans le vide et explose contre un mur"""
         super().update(circuit=circuit, audio_controller=audio_controller)
 
@@ -583,12 +564,11 @@ class Bobomb(Item):
         if circuit.is_wall(self.pos.x, self.pos.y):
             self.explosion(audio_controller)
 
-    def collision(self, player, audio_controller=None) -> None:
+    def collision(self, player, audio_controller) -> None:
         """Fait exploser la bombe et percute le joueur, sauf s'il est invincible"""
         # Si le joueur est sous étoile
         if player.car.is_invincible:
-            if audio_controller:
-                audio_controller.play_sound("collision_item_while_star")
+            audio_controller.play_sound("collision_item_while_star")
             self.explosion(audio_controller)
             return 
 
@@ -597,24 +577,22 @@ class Bobomb(Item):
         # Activation de l'effet sur la voiture du joueur
         player.car.big_hit()
 
-    def explosion(self,audio_controller=None, player=None) -> None:
+    def explosion(self, audio_controller, player=None) -> None:
         """Joue le son de l'explosion et retire la bombe"""
         # Bruit explosion
-        if audio_controller:
-            audio_controller.play_sound("explosion_bomb2")
-            # Si player a été passé en paramètre, cela signifie que la bombe a été déclenché à la suite d'une collision
-            if player:
-                audio_controller.play_sound(f"{player.character_name}_damage")
+        audio_controller.play_sound("explosion_bomb2")
+        # Si player a été passé en paramètre, cela signifie que la bombe a été déclenché à la suite d'une collision
+        if player:
+            audio_controller.play_sound(f"{player.character_name}_damage")
 
         # Désactivation de l'item
         self.to_remove = True 
     
-    def use(self, player, audio_controller=None, game_model=None) -> Optional["Item"]:
+    def use(self, player, audio_controller, game_model) -> Optional["Item"]:
         """ Armement bombe """
 
-        if audio_controller:
-            audio_controller.play_sound("drop_bomb")
-            audio_controller.play_sound(f"{player.character_name}_use_item")
+        audio_controller.play_sound("drop_bomb")
+        audio_controller.play_sound(f"{player.character_name}_use_item")
             
         # Direction basée sur l'angle du kart
         angle_rad = math.radians(player.car.angle)
@@ -664,7 +642,7 @@ class BoostPad(Item):
         # Durée d'attente entre deux activations de la collision
         self.cooldown_delay = 1.0  
 
-    def collision(self, player=None, audio_controller = None) -> None:
+    def collision(self, player, audio_controller) -> None:
         """
         Gestion collision boost pad et kart uniquement
         """
@@ -672,9 +650,8 @@ class BoostPad(Item):
         if self.timer > 0:
             return
         
-        if audio_controller:
-            audio_controller.play_sound("kart_boost")
-            audio_controller.play_sound(f"{player.character_name}_boost")
+        audio_controller.play_sound("kart_boost")
+        audio_controller.play_sound(f"{player.character_name}_boost")
 
         # Application du boost sur le kart
         player.car.boost()
@@ -694,7 +671,7 @@ class OilSpill(Item):
         # Durée d'attente entre deux activations de la collision
         self.cooldown_delay = 3.0 
     
-    def collision(self, player=None, audio_controller=None) -> None:
+    def collision(self, player, audio_controller) -> None:
         """
         Gestion collision flaque avec kart
         """
@@ -704,9 +681,8 @@ class OilSpill(Item):
 
         # Si le joueur est sous étoile
         if player.car.is_invincible:
-            if audio_controller:
-                audio_controller.play_sound("collision_item_while_star")
-                audio_controller.play_sound("drive_oil")
+            audio_controller.play_sound("collision_item_while_star")
+            audio_controller.play_sound("drive_oil")
             return 
 
         # Application de l'effet sur le kart
@@ -715,6 +691,5 @@ class OilSpill(Item):
         # On démarre le timer
         self.timer = self.cooldown_delay
         
-        if audio_controller:
-            audio_controller.play_sound("drive_oil")
-            audio_controller.play_sound(f"{player.character_name}_damage")
+        audio_controller.play_sound("drive_oil")
+        audio_controller.play_sound(f"{player.character_name}_damage")

@@ -2,7 +2,7 @@
 
 ![Mafia Kart VI](assets/ui/logo.png)
 
-Jeu de course de karts en 2D vu de dessus, pour **deux joueurs sur le même clavier**, développé avec [pygame](https://www.pygame.org/) dans le cadre du projet de l'UE de programmation orientée objet. Les deux joueurs choisissent un circuit et un personnage, puis s'affrontent sur trois tours : le premier qui franchit la ligne d'arrivée gagne.
+Jeu de course de karts en 2D vu de dessus, pour **deux joueurs sur le même clavier**, développé avec [pygame](https://www.pygame.org/) dans le cadre du projet de l'UE de programmation orientée objet. Les deux joueurs choisissent un circuit et un personnage, puis s'affrontent sur quatre tours : le premier qui franchit la ligne d'arrivée gagne.
 
 Le code suit l'architecture **MVC** (modèle, vue, contrôleur) : la logique du jeu, l'affichage et la gestion du clavier et du son sont séparés dans trois dossiers.
 
@@ -133,7 +133,7 @@ Toutes ces touches peuvent être changées dans le menu **Commandes**. Une touch
 3. **Choix du personnage**, le joueur 1 puis le joueur 2, avec ses caractéristiques.
 4. **Chargement** du circuit (quelques secondes), puis décompte 3, 2, 1, GO.
 5. **Course** : chaque joueur doit franchir tous les points de passage dans l'ordre, puis la ligne d'arrivée, pour valider un tour. Un tour pris à l'envers ou en coupant la piste ne compte pas.
-6. **Écran de fin** dès qu'un joueur a bouclé ses trois tours, puis retour au menu principal.
+6. **Écran de fin** dès qu'un joueur a bouclé ses quatre tours, puis retour au menu principal.
 
 Un joueur qui tombe dans le vide, ou qui appuie sur sa touche de retour, disparaît puis réapparaît à l'arrêt au dernier point de passage qu'il a franchi.
 
@@ -192,7 +192,7 @@ Six personnages sont proposés : DK, Waluigi, Yoshi, RK, Peach et Bowser. Chacun
 | Jungle Perdue | `ID_009.json` | piste de terre dans la jungle, qui se croise |
 | Ponton Fantôme | `ID_010.json` | pontons de bois à angles droits, au-dessus du vide |
 
-Toutes les courses se jouent en trois tours.
+Toutes les courses se jouent en quatre tours.
 
 ## Architecture du code
 

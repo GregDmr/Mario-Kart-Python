@@ -458,8 +458,8 @@ class GameView:
         """Tour en cours de chaque joueur, sous son slot d'objet"""
         total = model.circuit.laps
         for player in model.players:
-            lap = min(player.laps + 1, total)  # pas de "tour 4/3" à l'arrivée
-            if total == 3:  # compteurs dessinés pour une course en 3 tours
+            lap = min(player.laps + 1, total)  # pas de "tour 5/4" à l'arrivée
+            if total == 4:  # compteurs dessinés pour une course en 4 tours
                 text = self._image(f"hud/tour_{lap}.png")
             else:
                 text = self._text(f"{player.name}  Tour {lap}/{total}", TEXT_COLOR)
