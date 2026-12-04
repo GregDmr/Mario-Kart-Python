@@ -2,15 +2,16 @@ import pygame
 
 
 class InputHandler:
-    """ Gestionnaire des entrées clavier pour traduire les touches physiques en actions """
+    """Gestionnaire des entrées clavier pour traduire les touches physiques en actions"""
+
     def __init__(self, keybinds: dict[str, list[int]]):
-        """ Constructeur de la classe InputHandler """
-        self.keybinds = keybinds #référence vers les touches du joueur dans le modèle
+        """Constructeur de la classe InputHandler"""
+        self.keybinds = keybinds  # référence vers les touches du joueur dans le modèle
 
     def get_inputs(self) -> dict:
-        """ Récupère l'état instantané du clavier et retourne un dictionnaire d'actions """
+        """Récupère l'état instantané du clavier et retourne un dictionnaire d'actions"""
 
-        # Récupération de l'état de toutes les touches du clavier 
+        # Récupération de l'état de toutes les touches du clavier
         keys = pygame.key.get_pressed()
 
         # Initialise toutes les actions du mapping avec False par défaut

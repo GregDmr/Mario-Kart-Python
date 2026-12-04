@@ -3,25 +3,26 @@ import os
 from constants import GameState, DEBUG
 
 
-
-class AudioController :
+class AudioController:
     """Gère la musique et les bruitages du jeu"""
 
-    def __init__(self, gameModel): #On passe le gameModel pour avoiracces au status actuel du jeu
+    def __init__(
+        self, gameModel
+    ):  # On passe le gameModel pour avoir acces au status actuel du jeu
         """Charge les bruitages et garde le modèle pour connaître l'état du jeu"""
         self.current_track = None
         self.acces_status = gameModel
 
         # Flags pour gérer la musique et les bruitages
-        self.music_enabled = True 
-        self.sfx_enabled = True        
+        self.music_enabled = True
+        self.sfx_enabled = True
 
         # Gestion des bruitages
-        self.sounds = {} 
+        self.sounds = {}
         self.load_all_sounds("assets/sounds")
 
     def load_all_sounds(self, folder_path: str) -> None:
-        """ Fonction pour parcourir tout le dossier des sons et les charger dans le dictionnaire. """
+        """Fonction pour parcourir tout le dossier des sons et les charger dans le dictionnaire."""
         for filename in os.listdir(folder_path):
             # On filtre uniquement les mp3
             if not filename.lower().endswith(".mp3"):
@@ -29,35 +30,41 @@ class AudioController :
             sound_name = os.path.splitext(filename)[0]
             file_path = os.path.join(folder_path, filename)
             sound = pygame.mixer.Sound(file_path)
-            sound.set_volume(1) # Réglage du volume des sons
+            sound.set_volume(1)  # Réglage du volume
             self.sounds[sound_name] = sound
 
     def play_sound(self, sound_name: str) -> None:
-        " Joue le nom du son passé en paramètres. "
+        "Joue le nom du son passé en paramètres."
 
-        # Si le s
+        # Si le son n'est pas activé
         if not self.sfx_enabled:
-            return 
-        
+            return
+
         if sound_name in self.sounds:
             self.sounds[sound_name].play()
-        # Pour débug
+
+        # Pour le débug
         else:
             if DEBUG:
                 print("Son non trouvé")
 
     def update_music(self):
-        """Lance la musique qui correspond à l'état du jeu, si elle ne joue pas déjà"""
+        """Lance la musique qui correspond à l'état du jeu, si elle n'est pas déjà jouée"""
 
         # Musique désactivé
         if not self.music_enabled:
             return
-        
+
         # Statut actuel du jeu
         current_status = self.acces_status.state
 
         # Musique du menu
-        if current_status in (GameState.MENU, GameState.TRACK_SELECT, GameState.CAR_SELECT, GameState.KEYBINDS):
+        if current_status in (
+            GameState.MENU,
+            GameState.TRACK_SELECT,
+            GameState.CAR_SELECT,
+            GameState.KEYBINDS,
+        ):
             if self.current_track != "menu":
                 self.load_music("menu_music.mp3")
                 self.current_track = "menu"
@@ -65,7 +72,7 @@ class AudioController :
         # Musique en course
         elif current_status in (GameState.RACING, GameState.PAUSE):
             # Récupération du nom du circuit depuis model
-            circuit_name = getattr(self.acces_status.circuit, 'name', 'racing_music')
+            circuit_name = getattr(self.acces_status.circuit, "name", "racing_music")
             if self.current_track != circuit_name:
                 music_file = f"{circuit_name}.mp3"
                 path = os.path.join("assets/music", music_file)
@@ -97,4 +104,6 @@ class AudioController :
             pygame.mixer.music.play(-1)
         except pygame.error as error:
             print(f"Error loading music file {path}: {error}")
-            self.enabled = False  #On désactive la musique si erreur (ça évite le plantage)
+            self.enabled = (
+                False  # On désactive la musique si erreur (ça évite le plantage)
+            )
