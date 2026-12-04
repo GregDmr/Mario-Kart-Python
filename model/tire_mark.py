@@ -3,12 +3,12 @@ import pygame
 class TireMark :
     """Trace de pneu laissée sur la piste, qui s'efface avec le temps"""
 
-    def __init__(self, posx, posy, lifespan):
+    def __init__(self, posx, posy, lifespan,r,g,b):
         """Crée la trace en (posx, posy) avec sa durée de vie en images"""
         self.lifespan = lifespan
         self.lifespan_init = lifespan
         self.sprite = pygame.Surface((3, 3), pygame.SRCALPHA) #3 px = 0.3 m, largeur d'une roue
-        self.sprite.fill((10, 10, 10))
+        self.sprite.fill((r,g,b))
         self.rect = self.sprite.get_rect(center=(posx, posy))
         
     def mark_sprite(self):

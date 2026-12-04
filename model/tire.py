@@ -23,6 +23,7 @@ class Tire :
         self.def_x = 0.0 #déformation du patch de contact (m), gardée d'une frame à l'autre
         self.def_y = 0.0
         self.last_mark_gen = (0,0)
+        
     def compute_forces(self):
         """Calcule les forces du pneu sur le sol et renvoie (Fx, Fy, trace de pneu, résistance au roulement)"""
 
@@ -38,7 +39,7 @@ class Tire :
         self.contact_point_vel() 
 
         sx,sy,s_combined = self.compute_slips()
-        tire_mark = self.generate_mark(s_combined)
+        tire_mark = self.generate_mark(s_combined,10,10,10)
         
         Fx = self.magic_tire_formulaLONGI(friction_coef, self.Fz, sx, sy, s_combined)
         Fy = self.magic_tire_formulaLATE(friction_coef, self.Fz, sx, sy, s_combined)
@@ -49,7 +50,7 @@ class Tire :
         return (Fx,Fy, tire_mark, rolling_res)
 
 
-    def generate_mark(self,current_slip):
+    def generate_mark(self,current_slip,r,g,b):
         """Renvoie une trace de pneu si le pneu glisse assez et a avancé depuis la dernière, sinon None"""
         
         pos_x = self.car.x + ppm*self.offset_width*cosd(self.car.angle) + ppm*self.offset_length*sind(self.car.angle)
@@ -57,7 +58,7 @@ class Tire :
         dist_to_last = math.sqrt((self.last_mark_gen[0]-pos_x)**2 + (self.last_mark_gen[1] - pos_y)**2)
         if dist_to_last>=2 and current_slip> 0.15:
             self.last_mark_gen = (pos_x,pos_y)
-            return TireMark(pos_x,pos_y,400)
+            return TireMark(pos_x,pos_y,400,r,g,b)
         else:
             return None
             

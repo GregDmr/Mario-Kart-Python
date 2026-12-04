@@ -486,6 +486,7 @@ class Car:
     def boost(self):
         """ Effet accélération champignon / boostpad"""
         self.timer_boost = 70
+        
 
     def boost_control(self, input_dico):
         """ Pendant le boost : vitesse fixe, la direction se contrôle directement avec omegad """
@@ -520,6 +521,11 @@ class Car:
             if tile is not None:
                 if tile.road_type == 2 :
                     self.vx = -7.5
+
+        for tire in self.list_tires :
+            mark = tire.generate_mark(0.2,255,10,10)
+            if mark is not None : 
+                self.render_tire_mark(mark)
         self.timer_boost -= 1
         downslope_trigger = 10
         if self.timer_boost<=downslope_trigger :
