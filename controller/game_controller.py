@@ -67,11 +67,6 @@ class GameController:
                 self.handle_keydown(
                     event.key
                 )  # Execution de la méthode qui gère les touches enfoncées
-            # Caractères tapés (avec Maj, accents...), pour la saisie de l'adresse IP
-            elif event.type == pygame.TEXTINPUT:
-                menu = self.model.current_menu()
-                if menu is not None:
-                    menu.capture_text(event.text)
 
     def handle_keydown(self, key: int) -> None:
         """Aiguille l'action d'une touche selon l'état actuel du jeu"""

@@ -36,9 +36,6 @@ class Menu(ABC):
     def move_side(self, delta: int):
         """Déplacement du curseur vers la gauche ou la droite, aucun par défaut"""
 
-    def capture_text(self, text: str):
-        """Texte tapé au clavier, ignoré par défaut"""  #Seul JoinMenu s'en sert (adresse IP)
-
     @abstractmethod
     def select(self):
         """ Action de la touche Entrée """
@@ -349,16 +346,17 @@ class LanWaitMenu(Menu):
         self.game_model.change_state(GameState.LAN)
 
 
-# Sur un clavier AZERTY, les chiffres demandent Maj : on accepte aussi les caractères de la rangée des chiffres sans Maj
+# Sur un clavier AZERTY, la touche « 1 » a pour code « & » (avec ou sans Maj) : on traduit la rangée des chiffres, et « ; » (Maj : « . »)
 AZERTY_TO_IP = {"&": "1", "é": "2", '"': "3", "'": "4", "(": "5", "§": "6", "-": "6", "è": "7",
                 "!": "8", "_": "8", "ç": "9", "à": "0", ";": ".", ",": "."}
+KEYPAD_TO_IP = {getattr(pygame, f"K_KP{n}"): str(n) for n in range(10)} | {pygame.K_KP_PERIOD: "."}
 
 
 class JoinMenu(Menu):
     """Saisie de l'adresse IP de l'hôte, affichée sur son écran quand il héberge"""
 
     title = "Rejoindre une partie"
-    waiting_key = True  #toutes les touches arrivent dans capture_key et le texte tapé dans capture_text
+    waiting_key = True  #toutes les touches arrivent dans capture_key
 
     def __init__(self, game_model):
         """Crée la saisie, pré-remplie avec le début des adresses des box internet"""
@@ -370,25 +368,29 @@ class JoinMenu(Menu):
         """Affiche l'adresse en cours de saisie, avec un curseur"""
         self.options[0] = self.address + "_"
 
-    def capture_text(self, text: str):
-        """Ajoute les chiffres et les points tapés à l'adresse"""
-        for char in text:
-            char = AZERTY_TO_IP.get(char, char)
-            if char in "0123456789." and len(self.address) < 15:  #15 caractères au plus : 255.255.255.255
-                self.address += char
-        self.message = ""
-        self.refresh_options()
-
     def capture_key(self, key: int):
-        """Entrée : se connecter, Echap : retour, Retour arrière : efface le dernier caractère"""
+        """Entrée : se connecter, Echap : retour, Retour arrière : effacer, chiffres et point : compléter l'adresse"""
         if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
             self.select()
-        elif key == pygame.K_ESCAPE:
+            return
+        if key == pygame.K_ESCAPE:
             self.back()
-        elif key == pygame.K_BACKSPACE:
+            return
+        if key == pygame.K_BACKSPACE:
             self.address = self.address[:-1]
-            self.message = ""
-            self.refresh_options()
+        else:
+            # On lit le code de la touche et pas le texte tapé : il arrive sur tous les systèmes, Maj enfoncée ou non
+            if key in KEYPAD_TO_IP:
+                char = KEYPAD_TO_IP[key]
+            elif key < 0x110000:  #touche de caractère : son code est le caractère lui-même
+                char = AZERTY_TO_IP.get(chr(key), chr(key))
+            else:  #touche spéciale (flèches, Maj...)
+                return
+            if char not in "0123456789." or len(self.address) >= 15:  #15 caractères au plus : 255.255.255.255
+                return
+            self.address += char
+        self.message = ""
+        self.refresh_options()
 
     def select(self):
         """Vérifie l'adresse puis passe à l'attente : le contrôleur se connecte à l'hôte"""
