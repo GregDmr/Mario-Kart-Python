@@ -18,12 +18,15 @@ from constants import (
     GO_DURATION,
     INTRO_FPS,
     TIME_TRIAL_LAPS,
+    GHOST_ALPHA,
 )
 from model.game_model import GameModel
 from model.menu import Menu
 from tools.best_times import format_time
 
 MAX_VISIBLE_OPTIONS = 6  # Au-delà, la liste défile
+ITEM_HUD_SIZE = 100  # Côté du cadre d'objet du HUD (px)
+ITEM_HUD_MARGIN = 20  # Écart entre le cadre d'objet et le bord de l'écran (px)
 
 HINTS = {  # Rappel des touches propre à chaque écran
     GameState.MENU: "↑ ↓ : choisir    Entrée : valider    Echap : quitter    T : introduction",
@@ -440,6 +443,12 @@ class GameView:
                 if model.state == GameState.RACING:
                     tire_mark.lifespan_decount()
 
+        # Fantôme du contre-la-montre, transparent et sous les karts
+        if model.ghost is not None and model.ghost.visible:
+            surf, rect = model.ghost.car.get_rotated_sprite()
+            surf.set_alpha(GHOST_ALPHA)
+            self.screen.blit(surf, rect)
+
         # Affichage des karts
         for player in model.players:
             surf, rect = player.car.get_rotated_sprite()
@@ -459,8 +468,13 @@ class GameView:
             self.screen.blit(mouse_surf, (WINDOW_WIDTH - 200, 10))
 
         # Affichage de l'interface (objets, tours et décompte)
-        if model.time_trial is not None:  # pas d'objets en contre-la-montre
+        if model.time_trial is not None:  # un seul joueur : chronos à gauche, champignon en haut à droite
             self._draw_time_trial_hud(model)
+            self._draw_item_slot(
+                model.players[0],
+                WINDOW_WIDTH - ITEM_HUD_MARGIN - ITEM_HUD_SIZE,
+                ITEM_HUD_MARGIN,
+            )
         else:
             self._draw_items_hud(model.players)
             self._draw_race_hud(model)
@@ -541,20 +555,21 @@ class GameView:
 
     def _draw_items_hud(self, players: list):
         """Affiche le slot d'objet pour les 2 joueurs (J1 en haut à gauche, J2 en haut à droite)."""
-        box_size = 100
-        margin = 20
         hud_positions = [
-            (margin, margin),  # J1 en haut à gauche
-            (WINDOW_WIDTH - margin - box_size, margin),  # J2 en haut à droite
+            (ITEM_HUD_MARGIN, ITEM_HUD_MARGIN),  # J1 en haut à gauche
+            (WINDOW_WIDTH - ITEM_HUD_MARGIN - ITEM_HUD_SIZE, ITEM_HUD_MARGIN),  # J2 en haut à droite
         ]
-
         for index, player in enumerate(players):
             x, y = hud_positions[index]
-            # Le cadre reste affiché même sans objet
-            self.screen.blit(self._image("hud/cadre_objet.png"), (x, y))
-            if player.item is not None:  # seulement si le joueur porte un objet
-                # Le cadre a une ombre en bas, on remonte un peu le centre de l'icône
-                rect = pygame.Rect(x, y, box_size, box_size - 3)
-                # Icône centrée dans le cadre
-                icon_rect = player.item.icon.get_rect(center=rect.center)
-                self.screen.blit(player.item.icon, icon_rect)
+            self._draw_item_slot(player, x, y)
+
+    def _draw_item_slot(self, player, x: int, y: int):
+        """Cadre d'objet du joueur avec coin haut gauche en (x, y), et l'icône de son objet s'il en a un"""
+        # Le cadre reste affiché même sans objet
+        self.screen.blit(self._image("hud/cadre_objet.png"), (x, y))
+        if player.item is not None:  # seulement si le joueur porte un objet
+            # Le cadre a une ombre en bas, on remonte un peu le centre de l'icône
+            rect = pygame.Rect(x, y, ITEM_HUD_SIZE, ITEM_HUD_SIZE - 3)
+            # Icône centrée dans le cadre
+            icon_rect = player.item.icon.get_rect(center=rect.center)
+            self.screen.blit(player.item.icon, icon_rect)

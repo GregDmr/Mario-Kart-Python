@@ -1,13 +1,15 @@
 from constants import FPS
-from tools.best_times import load_best_times, save_best_times
+from tools.best_times import load_best_times, save_best_times, load_ghost, save_ghost
 
 
 class TimeTrial:
-    """Chronomètre du contre-la-montre : temps de chaque tour, et records du circuit"""
+    """Chronomètre du contre-la-montre : temps de chaque tour, records du circuit et enregistrement du fantôme"""
 
-    def __init__(self, track_id: str):
+    def __init__(self, track_id: str, car_index: int):
         """Prépare un essai sur le circuit donné, avec ses records déjà enregistrés"""
         self.track_id = track_id
+        self.car_index = car_index  # voiture du joueur, que le fantôme reprendra
+        self.recording: list[list[float]] = []  # pose du kart à chaque image : [x, y, angle, braquage]
         saved = load_best_times().get(track_id, {})
         self.best_lap: float | None = saved.get("best_lap")  # meilleur tour (s)
         self.best_total: float | None = saved.get("best_total")  # meilleur temps sur tous les tours (s)
@@ -22,6 +24,12 @@ class TimeTrial:
         """Avance le chronomètre d'une image"""
         self.frames += 1
 
+    def record(self, car) -> None:
+        """Enregistre la pose du kart pour le fantôme (arrondie pour garder un fichier léger)"""
+        self.recording.append(
+            [round(car.x, 1), round(car.y, 1), round(car.angle, 1), round(car.steering_angle, 3)]
+        )
+
     def finish_lap(self) -> None:
         """Enregistre le temps du tour qui vient d'être terminé"""
         self.lap_times.append((self.frames - self.lap_start) / FPS)
@@ -35,8 +43,17 @@ class TimeTrial:
         """Temps écoulé depuis le départ (s)"""
         return self.frames / FPS
 
+    def save_ghost(self) -> None:
+        """Garde cette course comme fantôme du circuit s'il n'y en a pas encore ou si elle est plus rapide"""
+        total = sum(self.lap_times)
+        ghost = load_ghost(self.track_id)
+        # On compare au temps du fantôme (pas à best_total) : un record sans fantôme doit quand même en créer un
+        if ghost is None or total < ghost["total"]:
+            save_ghost(self.track_id, {"car": self.car_index, "total": round(total, 3), "frames": self.recording})
+
     def save_records(self) -> None:
-        """Compare l'essai aux records et enregistre ceux qui sont battus"""
+        """Compare l'essai aux records et enregistre ceux qui sont battus, ainsi que le fantôme"""
+        self.save_ghost()
         lap = min(self.lap_times)
         total = sum(self.lap_times)
         self.new_best_lap = self.best_lap is None or lap < self.best_lap

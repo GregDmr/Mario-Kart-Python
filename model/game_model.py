@@ -4,10 +4,12 @@ from model.player import Player
 from model.circuit import Circuit
 from model.road_tile import RoadTile
 from model.time_trial import TimeTrial
+from model.ghost import Ghost
+from tools.best_times import load_ghost
 from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMenu, KeybindsMenu, texture_path
 from pygame.image import load
 from pygame.transform import scale
-from model.item import Bobomb, ItemBox
+from model.item import Bobomb, ItemBox, Mushroom
 import math
 from controller.audio_controller import AudioController
 from typing import Optional
@@ -28,6 +30,7 @@ class GameModel:
         self.countdown: int = 0  #images restantes avant le départ ; négatif tant que le « GO » reste affiché
         self.time_trial_mode: bool = False  #Vrai si le prochain circuit se court en contre-la-montre (1 joueur)
         self.time_trial: TimeTrial | None = None  #Chronomètre de l'essai en cours, None hors contre-la-montre
+        self.ghost: Ghost | None = None  #Fantôme de la meilleure course du circuit, None s'il n'y en a pas ou hors contre-la-montre
         self.audio_controller = AudioController(self)
 
         # Un menu par état qui en a un
@@ -135,11 +138,14 @@ class GameModel:
         return list(self.circuit.items)
 
     def reset_time_trial(self) -> None:
-        """Remet le chronomètre à zéro en contre-la-montre (relit les records), sinon le supprime"""
+        """Remet le chronomètre à zéro en contre-la-montre (relit les records et le fantôme), sinon les supprime"""
         if self.time_trial_mode:
-            self.time_trial = TimeTrial(self.circuit.track_id)
+            self.time_trial = TimeTrial(self.circuit.track_id, self.chosen_cars[0])
+            ghost_data = load_ghost(self.circuit.track_id)
+            self.ghost = Ghost(self.circuit, ghost_data) if ghost_data else None
         else:
             self.time_trial = None
+            self.ghost = None
 
     def spawn_players(self) -> None:
         """Fait apparaître les karts des joueurs à partir des positions fournies"""
@@ -165,6 +171,9 @@ class GameModel:
             # Récupération du nom du perso du joueur
             char_name = CHARACTER_NAMES[selected_car_index]
             player = Player(index, car, char_name)
+            # En contre-la-montre, pas de cubes d'objets : le joueur part avec un seul champignon
+            if self.time_trial_mode:
+                player.item = Mushroom()
 
             self.cars.append(car)
             self.players.append(player)
@@ -200,6 +209,11 @@ class GameModel:
             return
         if self.time_trial is not None:
             self.time_trial.tick()
+            # Enregistré avant la boucle des joueurs (même pendant un respawn) : une pose par image, synchro avec le chrono
+            self.time_trial.record(self.players[0].car)
+            # Le fantôme n'est pas un joueur : pas de collision avec la voiture, les objets ou les points de passage
+            if self.ghost is not None:
+                self.ghost.update(self.time_trial.frames)
 
         # Mise à jour de la position de la voiture et de ses propriétés internes
         list_carpos = []
@@ -302,6 +316,10 @@ class GameModel:
 
     def use_item(self, player_index: int, audio_controller) -> None:
         """ Le joueur utilise son objet """
+        # Pas d'objet avant le départ (le champignon du contre-la-montre est en main dès la grille)
+        if self.countdown > 0:
+            return
+
         player = self.players[player_index]
         # Si le joueur n'a pas d'item
         if player.item is None:

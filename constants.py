@@ -64,6 +64,7 @@ COUNTDOWN_DURATION = 3 * FPS  # décompte du départ : une seconde par chiffre
 GO_DURATION = FPS  # durée d'affichage du « GO », une fois la course lancée
 TIME_TRIAL_LAPS = 3  # tours d'un contre-la-montre
 TIME_TRIAL_COUNTDOWN = FPS  # décompte du départ en contre-la-montre : 1 seconde
+GHOST_ALPHA = 110  # opacité du fantôme du contre-la-montre (0 : invisible, 255 : opaque)
 
 
 class GameState:
@@ -274,6 +275,7 @@ ASSETS_DIR = BASE_DIR / "assets"
 PATH_ITEMS = ASSETS_DIR / "items"
 PATH_TRACKS = ASSETS_DIR / "tracks"
 PATH_BEST_TIMES = BASE_DIR / "tools" / "best_times.json"  # records du contre-la-montre
+PATH_GHOSTS = BASE_DIR / "tools" / "ghosts"  # fantômes du contre-la-montre, un fichier JSON par circuit
 
 # Sprites des items
 SPRITE_ITEMBOX = PATH_ITEMS / "sprite_itembox.webp"
