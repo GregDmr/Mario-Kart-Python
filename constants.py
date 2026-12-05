@@ -62,6 +62,8 @@ RESPAWN_DURATION = 2 * FPS  # le kart disparaît pendant 2 s
 RESPAWN_FADE = FPS // 2  # durée du fondu de disparition, puis de celui de réapparition
 COUNTDOWN_DURATION = 3 * FPS  # décompte du départ : une seconde par chiffre
 GO_DURATION = FPS  # durée d'affichage du « GO », une fois la course lancée
+TIME_TRIAL_LAPS = 3  # tours d'un contre-la-montre
+TIME_TRIAL_COUNTDOWN = FPS  # décompte du départ en contre-la-montre : 1 seconde
 
 
 class GameState:
@@ -271,6 +273,7 @@ ASSETS_DIR = BASE_DIR / "assets"
 # Dossiers spécifiques
 PATH_ITEMS = ASSETS_DIR / "items"
 PATH_TRACKS = ASSETS_DIR / "tracks"
+PATH_BEST_TIMES = BASE_DIR / "tools" / "best_times.json"  # records du contre-la-montre
 
 # Sprites des items
 SPRITE_ITEMBOX = PATH_ITEMS / "sprite_itembox.webp"

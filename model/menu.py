@@ -3,6 +3,7 @@ import json
 import pygame
 from abc import ABC, abstractmethod
 from constants import GameState, PATH_TRACKS, CHARACTER_NAMES, SELECTABLE_CARS, CAR_SPRITE, CAR_ICONS_DIRECTORY, CAR_STATS
+from tools.best_times import load_best_times
 
 
 
@@ -50,22 +51,27 @@ class Menu(ABC):
         """Statistiques de l'option sélectionnée, aucune par défaut"""
         return None  #Seul CarMenu la redéfinit
 
+    def records(self):
+        """Records de l'option sélectionnée, aucun par défaut"""
+        return None  #Seul TrackMenu la redéfinit
+
 
 class MainMenu(Menu):
-    """Menu principal : jouer, changer les commandes ou quitter"""
+    """Menu principal : jouer, contre-la-montre, changer les commandes ou quitter"""
 
     title = "Mafia Kart VI"
 
     def __init__(self, game_model):
-        """Crée le menu avec ses trois options"""
-        super().__init__(game_model, ["Jouer", "Commandes", "Quitter"])  #Appelle le constructeur de Menu avec les options de ce menu
+        """Crée le menu avec ses quatre options"""
+        super().__init__(game_model, ["Jouer", "Contre la montre", "Commandes", "Quitter"])  #Appelle le constructeur de Menu avec les options de ce menu
 
     def select(self):
-        """Lance l'action de l'option choisie : jouer, commandes ou quitter"""
-        if self.selected == 0:  #Option "Jouer"
+        """Lance l'action de l'option choisie : jouer, contre-la-montre, commandes ou quitter"""
+        if self.selected in (0, 1):  #Options "Jouer" (0) et "Contre la montre" (1) : même choix de circuit
+            self.game_model.time_trial_mode = self.selected == 1
             self.game_model.change_state(GameState.TRACK_SELECT)
             self.audio_controller.play_sound("select_map")
-        elif self.selected == 1:  #Option "Commandes"
+        elif self.selected == 2:  #Option "Commandes"
             self.game_model.change_state(GameState.KEYBINDS)
         else:  #Option "Quitter" : le modèle ne ferme pas le jeu lui-même, il passe en QUIT et le contrôleur s'en charge
             self.game_model.change_state(GameState.QUIT)
@@ -161,13 +167,26 @@ class TrackMenu(Menu):
 
         # On extrait le track_name de chaque JSON pour l'affichage dans le menu
         display_names = []
+        self.track_ids = []  #Identifiant de chaque circuit, clé de ses records
         for path in self.tracks:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 name = data.get("track_name", "Circuit").replace("_", " ")
                 display_names.append(name)
+                self.track_ids.append(data.get("track_id"))
 
         super().__init__(game_model, display_names)
+        self.saved_records = {}  #Records lus dans le fichier, mis à jour à chaque ouverture du menu
+
+    def refresh_records(self):
+        """Relit le fichier des records (appelé à l'ouverture du menu)"""
+        self.saved_records = load_best_times()
+
+    def records(self):
+        """Records du circuit sélectionné en contre-la-montre, None sinon"""
+        if not self.game_model.time_trial_mode:
+            return None
+        return self.saved_records.get(self.track_ids[self.selected], {})
 
     def select(self):
         """Prépare la course sur le circuit choisi"""
@@ -209,7 +228,7 @@ class CarMenu(Menu):
     def select(self):
         """Retient le personnage du joueur, puis passe au joueur suivant ou au chargement"""
         self.game_model.chosen_cars[self.player] = SELECTABLE_CARS[self.selected]
-        if self.player == 0:
+        if self.player == 0 and not self.game_model.time_trial_mode:  #en contre-la-montre, seul le joueur 1 choisit
             self.set_player(1)
         else:
             self.game_model.change_state(GameState.LOADING)

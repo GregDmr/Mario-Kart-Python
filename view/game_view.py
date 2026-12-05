@@ -17,9 +17,11 @@ from constants import (
     FPS,
     GO_DURATION,
     INTRO_FPS,
+    TIME_TRIAL_LAPS,
 )
 from model.game_model import GameModel
 from model.menu import Menu
+from tools.best_times import format_time
 
 MAX_VISIBLE_OPTIONS = 6  # Au-delà, la liste défile
 
@@ -91,7 +93,7 @@ class GameView:
             self._draw_menu(menu, panel=True)
         elif model.state == GameState.RESULTS:
             self._draw_veil()
-            self._draw_results(menu)
+            self._draw_results(menu, model)
         elif model.state == GameState.KEYBINDS:
             self._draw_keybinds_menu(menu)
         elif menu is not None:  # Si on est dans un menu (peu importe lequel)
@@ -228,6 +230,20 @@ class GameView:
             else:  # Choix des personnages avec icône et statistiques
                 self._draw_car_panel(preview, menu.options[menu.selected], menu.stats())
 
+        records = menu.records()
+        if records is not None:  # Contre-la-montre : records du circuit sous l'encadré
+            self._draw_track_records(records)
+
+    def _draw_track_records(self, records: dict):
+        """Meilleur tour et meilleur temps sur tous les tours du circuit sélectionné, sous l'encadré"""
+        lines = [
+            f"Record tour  {format_time(records.get('best_lap'))}",
+            f"Record {TIME_TRIAL_LAPS} tours  {format_time(records.get('best_total'))}",
+        ]
+        for i, line in enumerate(lines):
+            text = self._text(line, TEXT_COLOR)
+            self.screen.blit(text, text.get_rect(center=(WINDOW_WIDTH * 2 // 3, 697 + i * 36)))
+
     def _draw_button(
         self,
         label: str,
@@ -275,21 +291,54 @@ class GameView:
                 message.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT - 90)),
             )
 
-    def _draw_results(self, menu: Menu):
-        """Ecran de fin : bandeau d'arrivée, vainqueur dans l'encadré, bouton de retour au menu en bas"""
+    def _draw_results(self, menu: Menu, model: GameModel):
+        """Ecran de fin : bandeau d'arrivée, vainqueur (ou temps du contre-la-montre) dans l'encadré, bouton de retour au menu en bas"""
         cx = WINDOW_WIDTH // 2
         self.screen.blit(self._image("arrivee/confettis.png"), (0, 0))
-        for name, y in (
-            ("arrivee/arrivee.png", 140),
-            ("arrivee/panneau_resultats.png", 460),
-            ("arrivee/trophee.png", 430),
-        ):
+        images = [("arrivee/arrivee.png", 140), ("arrivee/panneau_resultats.png", 460)]
+        if model.time_trial is None:  # pas de trophée en contre-la-montre
+            images.append(("arrivee/trophee.png", 430))
+        for name, y in images:
             image = self._image(name)
             self.screen.blit(image, image.get_rect(center=(cx, y)))
-        self._draw_title(menu.title, (cx, 550))
+        if model.time_trial is None:
+            self._draw_title(menu.title, (cx, 550))
+        else:
+            self._draw_time_trial_results(model)
         self._draw_button(
             menu.options[0], (cx, WINDOW_HEIGHT - 100), True
         )  # seul bouton, donc toujours sélectionné
+
+    def _draw_time_trial_results(self, model: GameModel):
+        """Dans l'encadré : temps de chaque tour, temps total et records du circuit"""
+        trial = model.time_trial
+        left, right = WINDOW_WIDTH // 2 - 300, WINDOW_WIDTH // 2 + 300
+        name = self._text(model.circuit.name.replace("_", " "), TEXT_TITLE)
+        self.screen.blit(name, name.get_rect(center=(WINDOW_WIDTH // 2, 300)))
+
+        rows = []  # (texte, temps, couleur, ordonnée)
+        y = 345
+        for i, lap_time in enumerate(trial.lap_times):
+            rows.append((f"Tour {i + 1}", format_time(lap_time), TEXT_COLOR, y))
+            y += 38
+        rows.append(("Total", format_time(sum(trial.lap_times)), TEXT_TITLE, y + 8))
+
+        # Un record battu est signalé en jaune
+        lap_label = "Record tour"
+        total_label = f"Record {len(trial.lap_times)} tours"
+        lap_color = total_color = TEXT_HINT
+        if trial.new_best_lap:
+            lap_label, lap_color = lap_label + " (nouveau)", TEXT_TITLE
+        if trial.new_best_total:
+            total_label, total_color = total_label + " (nouveau)", TEXT_TITLE
+        rows.append((lap_label, format_time(trial.best_lap), lap_color, y + 62))
+        rows.append((total_label, format_time(trial.best_total), total_color, y + 100))
+
+        for label, value, color, row_y in rows:
+            label_text = self._text(label, color)
+            value_text = self._text(value, color)
+            self.screen.blit(label_text, label_text.get_rect(midleft=(left, row_y)))
+            self.screen.blit(value_text, value_text.get_rect(midright=(right, row_y)))
 
     def _draw_hint(self, text: str):
         """Rappel des touches en bas de l'écran"""
@@ -410,8 +459,11 @@ class GameView:
             self.screen.blit(mouse_surf, (WINDOW_WIDTH - 200, 10))
 
         # Affichage de l'interface (objets, tours et décompte)
-        self._draw_items_hud(model.players)
-        self._draw_race_hud(model)
+        if model.time_trial is not None:  # pas d'objets en contre-la-montre
+            self._draw_time_trial_hud(model)
+        else:
+            self._draw_items_hud(model.players)
+            self._draw_race_hud(model)
         self._draw_countdown(model)
 
     def _draw_countdown(self, model: GameModel) -> None:
@@ -468,6 +520,24 @@ class GameView:
             else:
                 rect = text.get_rect(topright=(WINDOW_WIDTH - 20, 130))
             self.screen.blit(text, rect)
+
+    def _draw_time_trial_hud(self, model: GameModel) -> None:
+        """Contre-la-montre en haut à gauche : tour, chronos et records du circuit"""
+        trial = model.time_trial
+        total = model.circuit.laps
+        lap = min(len(trial.lap_times) + 1, total)  # pas de "tour 4/3" à l'arrivée
+        lines = [
+            (f"Tour {lap}/{total}", TEXT_TITLE),
+            (f"Tour  {format_time(trial.current_lap_time())}", TEXT_COLOR),
+            (f"Total  {format_time(trial.total_time())}", TEXT_COLOR),
+            (f"Record tour  {format_time(trial.best_lap)}", TEXT_HINT),
+            (f"Record {total} tours  {format_time(trial.best_total)}", TEXT_HINT),
+        ]
+        y = 20
+        for label, color in lines:
+            text = self._text(label, color)
+            self.screen.blit(text, (20, y))
+            y += text.get_height() + 4
 
     def _draw_items_hud(self, players: list):
         """Affiche le slot d'objet pour les 2 joueurs (J1 en haut à gauche, J2 en haut à droite)."""

@@ -94,7 +94,8 @@ class GameController:
             self.model.change_state(c.GameState.PAUSE)
 
         else:
-            for index, handler in enumerate(self.input_handlers):
+            # Un seul joueur en contre-la-montre : on ignore les touches du joueur 2
+            for index, handler in enumerate(self.input_handlers[: len(self.model.players)]):
                 # Gestion touche pour utilisation item
                 if key in handler.keybinds["use_item"]:
                     self.model.use_item(index, self.audio_handler)
