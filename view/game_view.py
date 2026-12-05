@@ -35,6 +35,10 @@ HINTS = {  # Rappel des touches propre à chaque écran
     GameState.CAR_SELECT: "↑ ↓ : choisir    Entrée : valider    Echap : retour",
     GameState.PAUSE: "↑ ↓ : choisir    Entrée : valider    Echap : reprendre",
     GameState.RESULTS: "Entrée : menu principal",
+    GameState.LAN: "↑ ↓ : choisir    Entrée : valider    Echap : retour",
+    GameState.LAN_HOST: "Echap : annuler",
+    GameState.LAN_JOIN: "Chiffres et . : adresse IP    Retour arrière : effacer    Entrée : rejoindre    Echap : retour",
+    GameState.LAN_WAIT: "Echap : annuler",
 }
 
 TITLE_IMAGES = {  # Titres déjà dessinés, qu'on affiche par les noms (pas les paths)
@@ -236,6 +240,11 @@ class GameView:
         records = menu.records()
         if records is not None:  # Contre-la-montre : records du circuit sous l'encadré
             self._draw_track_records(records)
+
+        if menu.message:  # Réseau local : adresse à donner au joueur 2, attente ou erreur, une ligne par \n
+            for i, line in enumerate(menu.message.split("\n")):
+                text = self._text(line, TEXT_TITLE)
+                self.screen.blit(text, text.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT - 170 + i * 40)))
 
     def _draw_track_records(self, records: dict):
         """Meilleur tour et meilleur temps sur tous les tours du circuit sélectionné, sous l'encadré"""

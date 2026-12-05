@@ -16,6 +16,7 @@ class AudioController:
         # Flags pour gérer la musique et les bruitages
         self.music_enabled = True
         self.sfx_enabled = True
+        self.sound_log: list[str] | None = None  # En réseau local, l'hôte y note les bruitages joués pour les envoyer au client
 
         # Gestion des bruitages
         self.sounds = {}
@@ -35,6 +36,8 @@ class AudioController:
 
     def play_sound(self, sound_name: str) -> None:
         "Joue le nom du son passé en paramètres."
+        if self.sound_log is not None:
+            self.sound_log.append(sound_name)
 
         # Si le son n'est pas activé
         if not self.sfx_enabled:

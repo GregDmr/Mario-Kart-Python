@@ -6,7 +6,7 @@ from model.road_tile import RoadTile
 from model.time_trial import TimeTrial
 from model.ghost import Ghost
 from tools.best_times import load_ghost
-from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMenu, KeybindsMenu, texture_path
+from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMenu, KeybindsMenu, LanMenu, LanWaitMenu, JoinMenu, texture_path
 from pygame.image import load
 from pygame.transform import scale
 from model.item import Bobomb, ItemBox, Mushroom
@@ -31,6 +31,7 @@ class GameModel:
         self.time_trial_mode: bool = False  #Vrai si le prochain circuit se court en contre-la-montre (1 joueur)
         self.time_trial: TimeTrial | None = None  #Chronomètre de l'essai en cours, None hors contre-la-montre
         self.ghost: Ghost | None = None  #Fantôme de la meilleure course du circuit, None s'il n'y en a pas ou hors contre-la-montre
+        self.lan_role: str | None = None  #"host" ou "client" en réseau local, None sinon
         self.audio_controller = AudioController(self)
 
         # Un menu par état qui en a un
@@ -41,6 +42,10 @@ class GameModel:
             GameState.CAR_SELECT: CarMenu(self),
             GameState.PAUSE: PauseMenu(self),
             GameState.RESULTS: ResultsMenu(self),
+            GameState.LAN: LanMenu(self),
+            GameState.LAN_HOST: LanWaitMenu(self, "Héberger une partie"),
+            GameState.LAN_JOIN: JoinMenu(self),
+            GameState.LAN_WAIT: LanWaitMenu(self, "Rejoindre une partie"),
         }
 
     def is_key_used(self, key: int) -> bool:
@@ -76,9 +81,13 @@ class GameModel:
         if new_state == GameState.TRACK_SELECT:
             self.menus[GameState.TRACK_SELECT].refresh_records()
 
-        #Le choix commence toujours par le joueur 1
-        if new_state == GameState.CAR_SELECT: 
-            self.menus[GameState.CAR_SELECT].set_player(0)
+        # Retour au menu principal ou au menu réseau : on n'est plus ni hôte ni client
+        if new_state in (GameState.MENU, GameState.LAN):
+            self.lan_role = None
+
+        #Le choix commence par le joueur 1, sauf pour le joueur 2 d'une partie en réseau qui choisit sur sa machine
+        if new_state == GameState.CAR_SELECT:
+            self.menus[GameState.CAR_SELECT].set_player(1 if self.lan_role == "client" else 0)
             self.audio_controller.play_sound("select_player")
 
     def prepare_race(self, track_path: str) -> None:

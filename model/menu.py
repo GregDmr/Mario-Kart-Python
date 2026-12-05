@@ -1,5 +1,6 @@
 import os
 import json
+import ipaddress
 import pygame
 from abc import ABC, abstractmethod
 from constants import GameState, PATH_TRACKS, CHARACTER_NAMES, SELECTABLE_CARS, CAR_SPRITE, CAR_ICONS_DIRECTORY, CAR_STATS
@@ -35,6 +36,9 @@ class Menu(ABC):
     def move_side(self, delta: int):
         """Déplacement du curseur vers la gauche ou la droite, aucun par défaut"""
 
+    def capture_text(self, text: str):
+        """Texte tapé au clavier, ignoré par défaut"""  #Seul JoinMenu s'en sert (adresse IP)
+
     @abstractmethod
     def select(self):
         """ Action de la touche Entrée """
@@ -57,21 +61,23 @@ class Menu(ABC):
 
 
 class MainMenu(Menu):
-    """Menu principal : jouer, contre-la-montre, changer les commandes ou quitter"""
+    """Menu principal : jouer, contre-la-montre, réseau local, changer les commandes ou quitter"""
 
     title = "Mafia Kart VI"
 
     def __init__(self, game_model):
-        """Crée le menu avec ses quatre options"""
-        super().__init__(game_model, ["Jouer", "Contre la montre", "Commandes", "Quitter"])  #Appelle le constructeur de Menu avec les options de ce menu
+        """Crée le menu avec ses cinq options"""
+        super().__init__(game_model, ["Jouer", "Contre la montre", "Réseau local", "Commandes", "Quitter"])  #Appelle le constructeur de Menu avec les options de ce menu
 
     def select(self):
-        """Lance l'action de l'option choisie : jouer, contre-la-montre, commandes ou quitter"""
+        """Lance l'action de l'option choisie : jouer, contre-la-montre, réseau local, commandes ou quitter"""
         if self.selected in (0, 1):  #Options "Jouer" (0) et "Contre la montre" (1) : même choix de circuit
             self.game_model.time_trial_mode = self.selected == 1
             self.game_model.change_state(GameState.TRACK_SELECT)
             self.audio_controller.play_sound("select_map")
-        elif self.selected == 2:  #Option "Commandes"
+        elif self.selected == 2:  #Option "Réseau local"
+            self.game_model.change_state(GameState.LAN)
+        elif self.selected == 3:  #Option "Commandes"
             self.game_model.change_state(GameState.KEYBINDS)
         else:  #Option "Quitter" : le modèle ne ferme pas le jeu lui-même, il passe en QUIT et le contrôleur s'en charge
             self.game_model.change_state(GameState.QUIT)
@@ -228,14 +234,18 @@ class CarMenu(Menu):
     def select(self):
         """Retient le personnage du joueur, puis passe au joueur suivant ou au chargement"""
         self.game_model.chosen_cars[self.player] = SELECTABLE_CARS[self.selected]
-        if self.player == 0 and not self.game_model.time_trial_mode:  #en contre-la-montre, seul le joueur 1 choisit
-            self.set_player(1)
+        if self.game_model.lan_role == "client":  #en réseau, le joueur 2 choisit sur sa machine puis tape l'adresse de l'hôte
+            self.game_model.change_state(GameState.LAN_JOIN)
+        elif self.player == 0 and not self.game_model.time_trial_mode and self.game_model.lan_role is None:
+            self.set_player(1)  #en contre-la-montre et pour l'hôte réseau, seul le joueur 1 choisit ici
         else:
             self.game_model.change_state(GameState.LOADING)
 
     def back(self):
-        """Revient au choix du joueur 1, ou au choix du circuit"""
-        if self.player == 1:
+        """Revient au choix du joueur 1, ou au choix du circuit (au menu réseau pour le joueur 2 en réseau)"""
+        if self.game_model.lan_role == "client":
+            self.game_model.change_state(GameState.LAN)
+        elif self.player == 1:
             self.set_player(0)
         else:
             self.game_model.change_state(GameState.TRACK_SELECT)
@@ -282,9 +292,114 @@ class ResultsMenu(Menu):
         super().__init__(game_model, ["Menu principal"])
 
     def select(self):
-        """Revient au menu principal"""
-        self.game_model.change_state(GameState.MENU)
+        """Revient au menu principal ; l'hôte d'une partie en réseau enchaîne sur le choix du circuit, sans perdre le joueur 2"""
+        if self.game_model.lan_role == "host":
+            self.game_model.change_state(GameState.TRACK_SELECT)
+        else:
+            self.game_model.change_state(GameState.MENU)
+
+    def back(self):
+        """Même action que Entrée"""
+        self.select()
+
+
+class LanMenu(Menu):
+    """Réseau local : héberger une partie, ou rejoindre celle d'un autre ordinateur du même réseau"""
+
+    title = "Réseau local"
+
+    def __init__(self, game_model):
+        """Crée le menu avec ses trois options"""
+        super().__init__(game_model, ["Héberger", "Rejoindre", "Retour"])
+
+    def select(self):
+        """Héberge (le contrôleur ouvre la partie), rejoint (choix du personnage d'abord) ou revient au menu principal"""
+        self.message = ""  #efface l'éventuel message de déconnexion
+        if self.selected == 2:  #Option "Retour"
+            self.back()
+            return
+        self.game_model.time_trial_mode = False
+        if self.selected == 0:  #Option "Héberger" : cet ordinateur fait tourner la course, son joueur est le joueur 1
+            self.game_model.lan_role = "host"
+            self.game_model.change_state(GameState.LAN_HOST)
+        else:  #Option "Rejoindre" : cet ordinateur est le joueur 2
+            self.game_model.lan_role = "client"
+            self.game_model.change_state(GameState.CAR_SELECT)
 
     def back(self):
         """Revient au menu principal"""
+        self.message = ""
         self.game_model.change_state(GameState.MENU)
+
+
+class LanWaitMenu(Menu):
+    """Attente en réseau local (l'hôte attend le joueur 2, ou le joueur 2 attend le départ), avec Annuler pour seule option"""
+
+    def __init__(self, game_model, title: str):
+        """Crée l'écran d'attente avec son titre"""
+        super().__init__(game_model, ["Annuler"])
+        self.title = title
+
+    def select(self):
+        """Annule l'attente"""
+        self.back()
+
+    def back(self):
+        """Revient au menu réseau ; le contrôleur ferme alors la connexion"""
+        self.game_model.change_state(GameState.LAN)
+
+
+# Sur un clavier AZERTY, les chiffres demandent Maj : on accepte aussi les caractères de la rangée des chiffres sans Maj
+AZERTY_TO_IP = {"&": "1", "é": "2", '"': "3", "'": "4", "(": "5", "§": "6", "-": "6", "è": "7",
+                "!": "8", "_": "8", "ç": "9", "à": "0", ";": ".", ",": "."}
+
+
+class JoinMenu(Menu):
+    """Saisie de l'adresse IP de l'hôte, affichée sur son écran quand il héberge"""
+
+    title = "Rejoindre une partie"
+    waiting_key = True  #toutes les touches arrivent dans capture_key et le texte tapé dans capture_text
+
+    def __init__(self, game_model):
+        """Crée la saisie, pré-remplie avec le début des adresses des box internet"""
+        super().__init__(game_model, [""])
+        self.address = "192.168."
+        self.refresh_options()
+
+    def refresh_options(self):
+        """Affiche l'adresse en cours de saisie, avec un curseur"""
+        self.options[0] = self.address + "_"
+
+    def capture_text(self, text: str):
+        """Ajoute les chiffres et les points tapés à l'adresse"""
+        for char in text:
+            char = AZERTY_TO_IP.get(char, char)
+            if char in "0123456789." and len(self.address) < 15:  #15 caractères au plus : 255.255.255.255
+                self.address += char
+        self.message = ""
+        self.refresh_options()
+
+    def capture_key(self, key: int):
+        """Entrée : se connecter, Echap : retour, Retour arrière : efface le dernier caractère"""
+        if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            self.select()
+        elif key == pygame.K_ESCAPE:
+            self.back()
+        elif key == pygame.K_BACKSPACE:
+            self.address = self.address[:-1]
+            self.message = ""
+            self.refresh_options()
+
+    def select(self):
+        """Vérifie l'adresse puis passe à l'attente : le contrôleur se connecte à l'hôte"""
+        try:
+            ipaddress.IPv4Address(self.address)
+        except ValueError:
+            self.message = "Adresse IP invalide (exemple : 192.168.1.23)"
+            return
+        self.game_model.menus[GameState.LAN_WAIT].message = f"Connexion à {self.address}..."
+        self.game_model.change_state(GameState.LAN_WAIT)
+
+    def back(self):
+        """Revient au menu réseau"""
+        self.game_model.change_state(GameState.LAN)

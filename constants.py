@@ -80,6 +80,13 @@ class GameState:
     PAUSE = "pause"
     RESULTS = "results"
     QUIT = "quit"
+    LAN = "lan"  # réseau local : héberger ou rejoindre une partie
+    LAN_HOST = "lan_host"  # l'hôte attend le joueur 2
+    LAN_JOIN = "lan_join"  # le joueur 2 tape l'adresse IP de l'hôte
+    LAN_WAIT = "lan_wait"  # le joueur 2 est connecté et attend que l'hôte lance la course
+
+
+LAN_PORT = 50555  # port TCP des parties en réseau local
 
 
 # --- Couleurs UI ---
