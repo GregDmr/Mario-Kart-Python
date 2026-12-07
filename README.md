@@ -269,8 +269,3 @@ Classes principales :
 - [X] Diagramme UML :
 - [X] Génération d'assets
 
-## Membres du groupe
-
-- Louis PLOTTIER : 21202191
-- Aurèle CAUCHETEUX : 21623770
-- Grégoire DUMUR : 21224117
