@@ -19,6 +19,7 @@ from constants import (
     INTRO_FPS,
     TIME_TRIAL_LAPS,
     GHOST_ALPHA,
+    CAMERA_SPLIT_MAX_ZOOM,
 )
 from model.game_model import GameModel
 from model.menu import Menu
@@ -85,6 +86,10 @@ class GameView:
             False  # Vrai quand la vidéo d'introduction a été lue jusqu'au bout
         )
         self.camera = Camera()  # Cadre la course : tout ce qui est dans le monde est dessiné à travers elle
+        self.full_camera = self.camera  # Vue en plein écran (un seul kart suivi, ou tous)
+        self.split_cameras = [
+            Camera(WINDOW_WIDTH // 2, WINDOW_HEIGHT, index, CAMERA_SPLIT_MAX_ZOOM) for index in range(2)
+        ]  # Écran partagé du jeu local à deux : une moitié d'écran et une caméra par joueur
         self.world_texture = None  # Texture du circuit dont les copies réduites sont prêtes
         self.world_levels: list[
             tuple[float, pygame.Surface]
@@ -439,7 +444,42 @@ class GameView:
             self.screen.blit(self._image("jauge_pleine.png"), (bar_x, y + 36), filled)
 
     def _draw_racing(self, model: GameModel) -> None:
-        """Dessine la course : circuit, objets, traces de pneus, karts et HUD"""
+        """Dessine la course : le monde en plein écran ou en écran partagé (jeu local à deux), puis le HUD"""
+        if model.local_player is None and len(model.players) == 2:
+            window = self.screen
+            half = WINDOW_WIDTH // 2
+            for index, camera in enumerate(self.split_cameras):
+                # Chaque joueur a sa moitié d'écran : le monde y est dessiné comme dans une petite fenêtre
+                self.camera = camera
+                self.screen = window.subsurface((index * half, 0, half, WINDOW_HEIGHT))
+                self._draw_world(model)
+            self.screen = window
+            pygame.draw.line(self.screen, COLOR_BG, (half, 0), (half, WINDOW_HEIGHT), 4)
+        else:
+            self.camera = self.full_camera
+            self._draw_world(model)
+
+        # En pause, les traces ne vieillissent pas
+        if model.state == GameState.RACING:
+            for player in model.players:
+                for tire_mark in player.car.tire_mark_list:
+                    tire_mark.lifespan_decount()
+
+        # Affichage de l'interface (objets, tours et décompte)
+        if model.time_trial is not None:  # un seul joueur : chronos à gauche, champignon en haut à droite
+            self._draw_time_trial_hud(model)
+            self._draw_item_slot(
+                model.players[0],
+                WINDOW_WIDTH - ITEM_HUD_MARGIN - ITEM_HUD_SIZE,
+                ITEM_HUD_MARGIN,
+            )
+        else:
+            self._draw_items_hud(model.players)
+            self._draw_race_hud(model)
+        self._draw_countdown(model)
+
+    def _draw_world(self, model: GameModel) -> None:
+        """Dessine le monde vu par la caméra courante : circuit, objets, traces de pneus et karts"""
 
         self.camera.update(model)
         view = self.camera.view_rect()  # seul ce qui touche cette zone du monde est dessiné
@@ -465,9 +505,6 @@ class GameView:
                     alpha = 255 * tire_mark.lifespan // tire_mark.lifespan_init
                     sprite.set_alpha(alpha)
                     self.screen.blit(sprite, sprite.get_rect(center=self.camera.to_screen(*rect.center)))
-                # En pause, les traces ne vieillissent pas
-                if model.state == GameState.RACING:
-                    tire_mark.lifespan_decount()
 
         # Fantôme du contre-la-montre, transparent et sous les karts
         if model.ghost is not None and model.ghost.visible:
@@ -487,20 +524,7 @@ class GameView:
             # Position de la souris, pratique pour placer les points de passage
             mx, my = pygame.mouse.get_pos()
             mouse_surf = self.font.render(f"Souris: ({mx}, {my})", True, (255, 255, 0))
-            self.screen.blit(mouse_surf, (WINDOW_WIDTH - 200, 10))
-
-        # Affichage de l'interface (objets, tours et décompte)
-        if model.time_trial is not None:  # un seul joueur : chronos à gauche, champignon en haut à droite
-            self._draw_time_trial_hud(model)
-            self._draw_item_slot(
-                model.players[0],
-                WINDOW_WIDTH - ITEM_HUD_MARGIN - ITEM_HUD_SIZE,
-                ITEM_HUD_MARGIN,
-            )
-        else:
-            self._draw_items_hud(model.players)
-            self._draw_race_hud(model)
-        self._draw_countdown(model)
+            self.screen.blit(mouse_surf, (self.camera.width - 200, 10))
 
     def _world_levels_for(self, texture: pygame.Surface) -> list[tuple[float, pygame.Surface]]:
         """Copies opaques de la texture du circuit, de plus en plus petites, pour dézoomer sans réduire toute l'image à chaque fois"""
@@ -527,15 +551,15 @@ class GameView:
             if level_scale >= zoom - 0.001:
                 scale, level = level_scale, level_surface
         ratio = zoom / scale  # agrandissement qui reste à appliquer à la copie
-        left = (self.camera.x - WINDOW_WIDTH / (2 * zoom)) * scale
-        top = (self.camera.y - WINDOW_HEIGHT / (2 * zoom)) * scale
+        left = (self.camera.x - self.camera.width / (2 * zoom)) * scale
+        top = (self.camera.y - self.camera.height / (2 * zoom)) * scale
 
         if abs(ratio - 1) < 0.001:  # copie déjà à la bonne taille : simple découpe
-            area = pygame.Rect(round(left), round(top), WINDOW_WIDTH, WINDOW_HEIGHT)
+            area = pygame.Rect(round(left), round(top), self.camera.width, self.camera.height)
             self.screen.blit(level, (0, 0), area.clamp(level.get_rect()))
             return
         # Zone de la copie qui couvre l'écran, arrondie au pixel vers l'extérieur
-        area = pygame.Rect(int(left), int(top), int(WINDOW_WIDTH / ratio) + 2, int(WINDOW_HEIGHT / ratio) + 2)
+        area = pygame.Rect(int(left), int(top), int(self.camera.width / ratio) + 2, int(self.camera.height / ratio) + 2)
         area = area.clamp(level.get_rect()).clip(level.get_rect())  # au bord du monde, la zone est ramenée dans la copie
         size = (round(area.width * ratio), round(area.height * ratio))
         if ratio > 1:  # zoom avant : lissé, sinon les pixels grossis scintillent quand la vue bouge
