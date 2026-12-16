@@ -68,6 +68,7 @@ GHOST_ALPHA = 110  # opacité du fantôme du contre-la-montre (0 : invisible, 25
 
 # Caméra de la course
 CAMERA_MAX_ZOOM = 1.5  # zoom le plus fort (px écran par px monde), quand les karts suivis sont groupés
+CAMERA_SPLIT_MAX_ZOOM = 1.2  # zoom le plus fort en écran partagé : chaque moitié d'écran montre plus de piste
 CAMERA_MARGIN = 220  # px du monde gardés visibles autour des karts suivis
 CAMERA_SMOOTHING = 0.08  # part de l'écart à la cible rattrapée à chaque image (1 : sans lissage)
 CAMERA_LOOKAHEAD = 0.3  # s, un seul kart suivi : la vue est décalée vers l'endroit où il sera dans ce délai
