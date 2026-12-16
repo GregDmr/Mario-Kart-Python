@@ -6,8 +6,12 @@ import constants as c
 class Camera:
     """Caméra de la course : centre de la vue dans le monde et zoom, recalculés à chaque image d'après les karts suivis"""
 
-    def __init__(self):
-        """Place la vue au milieu d'un monde de la taille de la fenêtre, sans zoom"""
+    def __init__(self, width: int = c.WINDOW_WIDTH, height: int = c.WINDOW_HEIGHT, player: int | None = None, max_zoom: float = c.CAMERA_MAX_ZOOM):
+        """Place la vue au milieu d'un monde de la taille de la fenêtre, sans zoom ; width et height : taille de la vue à l'écran"""
+        self.width = width  # taille de la vue à l'écran (px) : la fenêtre, ou une moitié en écran partagé
+        self.height = height
+        self.player = player  # index du joueur suivi ; None : celui de cette machine en réseau, sinon tous les karts
+        self.max_zoom = max_zoom  # zoom le plus fort
         self.x = c.WINDOW_WIDTH / 2  # centre de la vue (px monde)
         self.y = c.WINDOW_HEIGHT / 2
         self.zoom = 1.0  # px écran par px monde
@@ -37,16 +41,17 @@ class Camera:
             self.zoom = target_zoom
 
         # La vue ne sort jamais du monde
-        half_width = c.WINDOW_WIDTH / (2 * self.zoom)
-        half_height = c.WINDOW_HEIGHT / (2 * self.zoom)
+        half_width = self.width / (2 * self.zoom)
+        half_height = self.height / (2 * self.zoom)
         self.x = max(half_width, min(self.x, model.circuit.pixel_width() - half_width))
         self.y = max(half_height, min(self.y, model.circuit.pixel_height() - half_height))
 
     def target(self, model) -> tuple[float, float, float]:
-        """Centre et zoom qui cadrent les karts suivis : celui de cette machine en réseau, sinon tous"""
+        """Centre et zoom qui cadrent les karts suivis : celui de la vue ou de cette machine en réseau, sinon tous"""
         followed = model.players
-        if model.local_player is not None and model.local_player < len(model.players):
-            followed = [model.players[model.local_player]]
+        index = self.player if self.player is not None else model.local_player
+        if index is not None and index < len(model.players):
+            followed = [model.players[index]]
 
         # Rectangle englobant les karts suivis, agrandi de la marge
         xs = [player.car.x for player in followed]
@@ -57,9 +62,9 @@ class Camera:
         y = (min(ys) + max(ys)) / 2
 
         # Zoom le plus fort qui montre ce rectangle, sans dézoomer plus loin que le monde entier
-        min_zoom = max(c.WINDOW_WIDTH / model.circuit.pixel_width(), c.WINDOW_HEIGHT / model.circuit.pixel_height())
-        max_zoom = max(c.CAMERA_MAX_ZOOM, min_zoom)
-        zoom = max(min_zoom, min(c.WINDOW_WIDTH / width, c.WINDOW_HEIGHT / height, max_zoom))
+        min_zoom = max(self.width / model.circuit.pixel_width(), self.height / model.circuit.pixel_height())
+        max_zoom = max(self.max_zoom, min_zoom)
+        zoom = max(min_zoom, min(self.width / width, self.height / height, max_zoom))
 
         if len(followed) == 1:  # un seul kart : recul avec la vitesse et regard vers l'avant
             self.track_speed(x, y)
@@ -83,14 +88,14 @@ class Camera:
     def to_screen(self, x: float, y: float) -> tuple[int, int]:
         """Position à l'écran du point (x, y) du monde"""
         return (
-            round((x - self.x) * self.zoom + c.WINDOW_WIDTH / 2),
-            round((y - self.y) * self.zoom + c.WINDOW_HEIGHT / 2),
+            round((x - self.x) * self.zoom + self.width / 2),
+            round((y - self.y) * self.zoom + self.height / 2),
         )
 
     def view_rect(self) -> pygame.Rect:
         """Zone du monde visible à l'écran, arrondie vers l'extérieur"""
-        width = c.WINDOW_WIDTH / self.zoom
-        height = c.WINDOW_HEIGHT / self.zoom
+        width = self.width / self.zoom
+        height = self.height / self.zoom
         return pygame.Rect(
             math.floor(self.x - width / 2),
             math.floor(self.y - height / 2),
