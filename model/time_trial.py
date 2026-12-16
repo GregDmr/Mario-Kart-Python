@@ -9,7 +9,7 @@ class TimeTrial:
         """Prépare un essai sur le circuit donné, avec ses records déjà enregistrés"""
         self.track_id = track_id
         self.car_index = car_index  # voiture du joueur, que le fantôme reprendra
-        self.recording: list[list[float]] = []  # pose du kart à chaque image : [x, y, angle, braquage, niveau]
+        self.recording: list[list[float]] = []  # pose du kart à chaque image : [x, y, angle, braquage, niveau, hauteur en l'air ou None]
         saved = load_best_times().get(track_id, {})
         self.best_lap: float | None = saved.get("best_lap")  # meilleur tour (s)
         self.best_total: float | None = saved.get("best_total")  # meilleur temps sur tous les tours (s)
@@ -27,7 +27,8 @@ class TimeTrial:
     def record(self, car) -> None:
         """Enregistre la pose du kart pour le fantôme (arrondie pour garder un fichier léger)"""
         self.recording.append(
-            [round(car.x, 1), round(car.y, 1), round(car.angle, 1), round(car.steering_angle, 3), car.level]
+            [round(car.x, 1), round(car.y, 1), round(car.angle, 1), round(car.steering_angle, 3), car.level,
+             round(car.z, 2) if car.airborne else None]
         )
 
     def finish_lap(self) -> None:

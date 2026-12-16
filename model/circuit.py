@@ -4,7 +4,7 @@ import json
 import os
 import pygame
 from tools.track_converter import convert_track, convert_upper_track, NO_TILE
-from model.item import ItemBox, BoostPad, OilSpill
+from model.item import ItemBox, BoostPad, OilSpill, JumpPad
 from model.checkpoint import Checkpoint
 
 
@@ -63,6 +63,7 @@ class Circuit:
             ItemBox: "item_boxes",
             BoostPad: "boost_pads",
             OilSpill: "oil_spills",
+            JumpPad: "jump_pads",
         }
         liste_items = []
         for cls, json_key in class_to_key.items():
@@ -135,11 +136,16 @@ class Circuit:
         """Niveau d'un kart ou d'un objet au sol arrivé en (px, py) : il monte par une zone d'accès, il retombe quand il n'a plus de tablier sous lui"""
         if not self.has_deck(px, py):
             return 0
-        if level == 0:
-            for ramp in self.ramps:
-                if ramp.collidepoint(px, py):
-                    return 1
+        if level == 0 and self.on_ramp(px, py):
+            return 1
         return level
+
+    def on_ramp(self, px: float, py: float) -> bool:
+        """Indique si le point (px, py) est dans une zone d'accès à un pont"""
+        for ramp in self.ramps:
+            if ramp.collidepoint(px, py):
+                return True
+        return False
 
     def pixel_width(self) -> int:
         """Calcule et retourne la largeur totale du circuit en pixels"""

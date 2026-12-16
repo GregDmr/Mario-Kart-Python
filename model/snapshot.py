@@ -68,6 +68,7 @@ def player_state(player, racing: bool) -> dict:
         "angle": round(car.angle, 2),
         "steer": round(car.steering_angle, 3),
         "level": car.level,
+        "z": round(car.z, 2) if car.airborne else None,  # hauteur pendant un saut
         "laps": player.laps,
         "respawn": player.respawn_timer,
         "item": type(player.item).__name__ if player.item is not None else None,
@@ -87,6 +88,8 @@ def apply_snapshot(model, snapshot: dict) -> None:
         car = player.car
         car.x, car.y, car.angle, car.steering_angle = data["x"], data["y"], data["angle"], data["steer"]
         car.level = data["level"]
+        car.airborne = data["z"] is not None
+        car.z = data["z"] or 0.0
         player.laps = data["laps"]
         player.respawn_timer = data["respawn"]
         player.item = item_example(data["item"])

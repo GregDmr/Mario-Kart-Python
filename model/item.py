@@ -663,6 +663,30 @@ class BoostPad(Item):
         # On démarre le timer
         self.timer = self.cooldown_delay
 
+class JumpPad(Item):
+    """
+    Gestion Jump Pad
+    """
+    def __init__(self, x: float = 0, y: float = 0, angle: float = 0, power: float = 1.0, item_size: int = 64):
+        """Crée le jump pad, tourné selon l'angle donné ; power multiplie la hauteur du saut"""
+        super().__init__(x, y, item_size, image_path=c.SPRITE_JUMP_PAD)
+        self.name = "Jump_pad"
+        self.power = power
+
+        # On tourne le sprite si besoin
+        if angle != 0:
+            self.image = pygame.transform.rotate(self.image, angle)
+
+    def collision(self, player, audio_controller) -> None:
+        """
+        Gestion collision jump pad et kart : le kart décolle, s'il roule assez vite
+        """
+        if player.car.calcul_vitesse_abs() < c.JUMP_MIN_SPEED:
+            return
+
+        audio_controller.play_sound(f"{player.character_name}_happy")
+        player.car.jump(self.power)
+
 class OilSpill(Item):
     """
     Gestion flaque d'huile

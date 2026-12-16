@@ -241,11 +241,16 @@ class GameModel:
                 continue
 
             # Mise à jour position
+            was_airborne = player.car.airborne
             player.car.update_position()
             on_track.append(player)
+            landed = was_airborne and not player.car.airborne
 
             # Chute dans le vide ou sortie de la map
-            if self.circuit.is_void(player.car.x, player.car.y, player.car.level):  
+            if not player.car.airborne and self.circuit.is_void(player.car.x, player.car.y, player.car.level):  
+                player.start_respawn(audio_controller)
+            # Atterrissage dans un mur
+            elif landed and self.circuit.is_wall(player.car.x, player.car.y, player.car.level):
                 player.start_respawn(audio_controller)
 
             # Mise à jour des points de passages franchis par le joueur
@@ -271,7 +276,7 @@ class GameModel:
 
             # Collision uniquement si l'objet est actif et qu'il touche la voiture
             for player in self.players:
-                if item.is_active and not player.is_respawning() and item.level == player.car.level and player.car.get_rect().colliderect(item.rect):
+                if item.is_active and not player.is_respawning() and not player.car.airborne and item.level == player.car.level and player.car.get_rect().colliderect(item.rect):
                     item.collision(player, audio_controller)
 
         # Nettoyage de la liste d'items suivant le booléen to_remove
@@ -282,6 +287,8 @@ class GameModel:
         car_a = player_a.car
         car_b = player_b.car
         if car_a.level != car_b.level:  # l'une est sur un pont, l'autre dessous
+            return
+        if car_a.airborne or car_b.airborne:  # une voiture en l'air ne touche personne
             return
         list_carpos = [(car_a.x, car_a.y), (car_b.x, car_b.y)]
         car_dist = self.compute_distance(list_carpos)

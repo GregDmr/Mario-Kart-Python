@@ -64,13 +64,14 @@ class Player:
 
     def update_progress(self, circuit: Circuit, audio_controller) -> None:
         """Valide le prochain point de passage, ou la ligne d'arrivée une fois tous les points franchis"""
+        level = None if self.car.airborne else self.car.level  # en l'air, les zones de tous les niveaux comptent
         if self.next_checkpoint < len(circuit.checkpoints):
             checkpoint = circuit.checkpoints[self.next_checkpoint]
-            if checkpoint.contains(self.car.x, self.car.y, self.car.level):
+            if checkpoint.contains(self.car.x, self.car.y, level):
                 self.next_checkpoint += 1
                 self.respawn_point = checkpoint.respawn_position()
                 self.respawn_level = checkpoint.level or 0
-        elif circuit.finish_line.contains(self.car.x, self.car.y, self.car.level):
+        elif circuit.finish_line.contains(self.car.x, self.car.y, level):
             self.laps += 1
             self.next_checkpoint = 0
             self.respawn_point = circuit.finish_line.respawn_position()

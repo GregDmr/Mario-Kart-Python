@@ -19,6 +19,8 @@ from constants import (
     INTRO_FPS,
     TIME_TRIAL_LAPS,
     GHOST_ALPHA,
+    JUMP_VIEW_SCALE,
+    PIXEL_PER_METER,
 )
 from model.game_model import GameModel
 from model.menu import Menu
@@ -482,12 +484,12 @@ class GameView:
                         tire_mark.lifespan_decount()
 
             # Fantôme du contre-la-montre, transparent et sous les karts
-            if model.ghost is not None and model.ghost.visible and model.ghost.car.level == floor:
+            if model.ghost is not None and model.ghost.visible and model.ghost.car.level == floor and not model.ghost.car.airborne:
                 self._draw_car(model.ghost.car, GHOST_ALPHA, view)
 
             # Affichage des karts
             for player in model.players:
-                if player.car.level != floor:
+                if player.car.level != floor or player.car.airborne:
                     continue
                 # Fondu quand le kart retourne au point de passage
                 self._draw_car(player.car, self._kart_alpha(player), view)
@@ -497,6 +499,12 @@ class GameView:
                     # Vitesse, angle et braquage, une ligne par joueur
                     surf_texte = player.car.debug_variables(self.font)
                     self.screen.blit(surf_texte, (10, 10 + 30 * player.index))
+        # Karts en l'air : par-dessus tout le reste, avec leur ombre
+        if model.ghost is not None and model.ghost.visible and model.ghost.car.airborne:
+            self._draw_flying_car(model.ghost.car, GHOST_ALPHA, view)
+        for player in model.players:
+            if player.car.airborne:
+                self._draw_flying_car(player.car, self._kart_alpha(player), view)
         if DEBUG:
             # Position de la souris, pratique pour placer les points de passage
             mx, my = pygame.mouse.get_pos()
@@ -607,9 +615,9 @@ class GameView:
                 part = pygame.transform.scale(part, size)
             self.screen.blit(part, (left, top))
 
-    def _blit_world(self, image: pygame.Surface, center: tuple, alpha: int = 255) -> None:
-        """Dessine une image dont le centre est au point donné du monde, mise à la taille du zoom"""
-        zoom = self.camera.zoom
+    def _blit_world(self, image: pygame.Surface, center: tuple, alpha: int = 255, scale: float = 1) -> None:
+        """Dessine une image dont le centre est au point donné du monde, mise à la taille du zoom (et agrandie de scale)"""
+        zoom = self.camera.zoom * scale
         if zoom != 1:
             size = (max(1, round(image.get_width() * zoom)), max(1, round(image.get_height() * zoom)))
             image = pygame.transform.smoothscale(image, size)
@@ -622,6 +630,17 @@ class GameView:
             return
         surf, rect = car.get_rotated_sprite()
         self._blit_world(surf, rect.center, alpha)
+
+    def _draw_flying_car(self, car, alpha: int, view: pygame.Rect) -> None:
+        """Dessine un kart en l'air : son ombre sur ce qu'il survole, puis le kart agrandi et décalé vers le haut selon sa hauteur"""
+        if not view.inflate(200, 200).collidepoint(car.x, car.y):
+            return
+        height = car.flight_height()
+        surf, rect = car.get_rotated_sprite()
+        shadow = pygame.mask.from_surface(surf).to_surface(setcolor=(0, 0, 0, 255), unsetcolor=(0, 0, 0, 0))
+        self._blit_world(shadow, rect.center, alpha // 2)
+        lifted = (rect.centerx, rect.centery - height * PIXEL_PER_METER / 2)
+        self._blit_world(surf, lifted, alpha, 1 + JUMP_VIEW_SCALE * height)
 
     def _draw_item(self, item) -> None:
         """Dessine un objet de la piste, centré sur sa zone de contact, s'il est actif"""

@@ -56,6 +56,9 @@ class Car:
         self.fz_ay = 0
 
         self.level: int = 0  # niveau du circuit où roule la voiture (0 : sol, 1 : tablier d'un pont)
+        self.z: float = 0.0  # hauteur au-dessus du sol du niveau 0 (m), suivie pendant un saut
+        self.vz: float = 0.0  # vitesse verticale (m/s)
+        self.airborne: bool = False  # True entre le décollage et l'atterrissage
 
         # Initialisation vitesse et angle
         self.vx: float = 0.0
@@ -143,6 +146,8 @@ class Car:
     def compute_new_metrics(self, input_dico):
         """Met à jour le couple demandé et l'angle de braquage à partir des touches enfoncées"""
 
+        if self.airborne:  # en l'air, les commandes n'ont pas d'effet
+            return
         if self.timer_boost > 0:
             self.boost_control(input_dico)
             return
@@ -256,6 +261,9 @@ class Car:
         self.tire_mark_list = [
             m for m in self.tire_mark_list if m.lifespan > 0
         ]  # itere dans la liste, mais ne valide pas la classe si lifespan =0 ou moins
+        if self.airborne:
+            self.fly()
+            return
         if self.special_flag:
             self.special_flag = False  # les vitesses viennent de boost_control ou special_control, pas de la physique
         else:
@@ -272,9 +280,13 @@ class Car:
             math.degrees(self.omegad) * dt
         )  # omega en rad/s, l'angle reste en degrés
         self.angle = self.angle % 360
+        on_ramp = self.circuit.on_ramp(self.x, self.y)
         # vitesses en m/s : conversion en pixels avec ppm
         self.x += (self.vx * sind(self.angle) + self.vy * cosd(self.angle)) * ppm * dt
         self.y += (self.vx * cosd(self.angle) - self.vy * sind(self.angle)) * ppm * dt
+        if self.level == 1 and not on_ramp and not self.circuit.has_deck(self.x, self.y):
+            self.jump(0)  # tablier quitté ailleurs que par une zone d'accès : chute libre jusqu'au sol
+            return
         self.level = self.circuit.level_after(self.x, self.y, self.level)
 
         # coins de la carrosserie en pixels, mesurés depuis le CG (comme pour les pneus)
@@ -310,6 +322,35 @@ class Car:
                     self.angle += (
                         0.2 * self.vx * (-0.5 + random.random())
                     )  # vibration sur les vibreurs, magnitude fine tune et hard codé
+
+    def jump(self, power: float = 1.0) -> None:
+        """Fait décoller la voiture ; power multiplie la vitesse verticale (0 : chute libre depuis un tablier)"""
+        self.airborne = True
+        self.z = self.level * c.LEVEL_HEIGHT
+        self.vz = c.JUMP_SPEED * power
+
+    def fly(self) -> None:
+        """Avance la voiture en l'air, cap et vitesse conservés, jusqu'à l'atterrissage sur un tablier ou au sol"""
+        dt = 1 / c.FPS
+        self.x += (self.vx * sind(self.angle) + self.vy * cosd(self.angle)) * ppm * dt
+        self.y += (self.vx * cosd(self.angle) - self.vy * sind(self.angle)) * ppm * dt
+        was_above_deck = self.z >= c.LEVEL_HEIGHT
+        self.vz -= c.JUMP_GRAVITY * dt
+        self.z += self.vz * dt
+        if was_above_deck and self.z < c.LEVEL_HEIGHT and self.circuit.has_deck(self.x, self.y):
+            self.level, self.z = 1, c.LEVEL_HEIGHT  # elle retombe sur un pont
+        elif self.z <= 0:
+            self.level, self.z = 0, 0.0
+        else:
+            return
+        self.airborne = False
+        self.vz = 0.0
+
+    def flight_height(self) -> float:
+        """Hauteur (m) de la voiture en l'air au-dessus de ce qu'elle survole : le tablier d'un pont ou le sol"""
+        if self.z >= c.LEVEL_HEIGHT and self.circuit.has_deck(self.x, self.y):
+            return self.z - c.LEVEL_HEIGHT
+        return self.z
 
     def compute_accelerations(self):
         """Somme les forces des pneus et renvoie les accélérations de la voiture (ax, ay, angulaire)"""
@@ -482,6 +523,8 @@ class Car:
         """Replace la voiture à l'arrêt en (x, y), orientée selon angle (degrés)"""
         self.x, self.y, self.angle = x, y, angle
         self.vx = self.vy = self.omegad = 0.0
+        self.z = self.vz = 0.0
+        self.airborne = False
         self.fz_ax = self.fz_ay = 0.0
         self.steering_multiplier = self.steering_angle = 0.0
         self.torque_multiplier = self.desired_torque = 0.0
