@@ -25,9 +25,10 @@ def item_example(kind) -> Item | None:
 class DroppedItem:
     """Objet posé ou lancé sur la piste, vu par le client : seulement une image à dessiner"""
 
-    def __init__(self, image: pygame.Surface, x: int, y: int):
-        """Place l'image centrée en (x, y)"""
+    def __init__(self, image: pygame.Surface, x: int, y: int, level: int = 0):
+        """Place l'image centrée en (x, y), au niveau donné du circuit"""
         self.image = image
+        self.level = level
         self.rect = image.get_rect(center=(x, y))
 
     def draw(self, surface: pygame.Surface) -> None:
@@ -47,7 +48,7 @@ def build_snapshot(model) -> dict:
         "title": model.menus[GameState.RESULTS].title,
         "players": [player_state(player, model.state == GameState.RACING) for player in model.players],
         "boxes": [item.is_active for item in model.items[:static]],
-        "drops": [[type(item).__name__, *item.rect.center] for item in model.items[static:]],
+        "drops": [[type(item).__name__, *item.rect.center, item.level] for item in model.items[static:]],
     }
 
 
@@ -60,12 +61,13 @@ def player_state(player, racing: bool) -> dict:
         for mark in car.tire_mark_list:
             if mark.lifespan == mark.lifespan_init:
                 color = mark.sprite.get_at((0, 0))
-                marks.append([*mark.rect.center, mark.lifespan_init, color.r, color.g, color.b])
+                marks.append([*mark.rect.center, mark.lifespan_init, color.r, color.g, color.b, mark.level])
     return {
         "x": round(car.x, 2),
         "y": round(car.y, 2),
         "angle": round(car.angle, 2),
         "steer": round(car.steering_angle, 3),
+        "level": car.level,
         "laps": player.laps,
         "respawn": player.respawn_timer,
         "item": type(player.item).__name__ if player.item is not None else None,
@@ -84,6 +86,7 @@ def apply_snapshot(model, snapshot: dict) -> None:
     for player, data in zip(model.players, snapshot["players"]):
         car = player.car
         car.x, car.y, car.angle, car.steering_angle = data["x"], data["y"], data["angle"], data["steer"]
+        car.level = data["level"]
         player.laps = data["laps"]
         player.respawn_timer = data["respawn"]
         player.item = item_example(data["item"])
@@ -94,8 +97,8 @@ def apply_snapshot(model, snapshot: dict) -> None:
     for item, active in zip(model.circuit.items, snapshot["boxes"]):
         item.is_active = active
     drops = []
-    for kind, x, y in snapshot["drops"]:
+    for kind, x, y, level in snapshot["drops"]:
         example = item_example(kind)
         if example is not None:
-            drops.append(DroppedItem(example.image, x, y))
+            drops.append(DroppedItem(example.image, x, y, level))
     model.items = model.circuit.items + drops

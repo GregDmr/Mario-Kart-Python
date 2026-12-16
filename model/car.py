@@ -55,6 +55,8 @@ class Car:
         self.fz_ax = 0
         self.fz_ay = 0
 
+        self.level: int = 0  # niveau du circuit où roule la voiture (0 : sol, 1 : tablier d'un pont)
+
         # Initialisation vitesse et angle
         self.vx: float = 0.0
         self.vy: float = 0.0
@@ -273,6 +275,7 @@ class Car:
         # vitesses en m/s : conversion en pixels avec ppm
         self.x += (self.vx * sind(self.angle) + self.vy * cosd(self.angle)) * ppm * dt
         self.y += (self.vx * cosd(self.angle) - self.vy * sind(self.angle)) * ppm * dt
+        self.level = self.circuit.level_after(self.x, self.y, self.level)
 
         # coins de la carrosserie en pixels, mesurés depuis le CG (comme pour les pneus)
         front = self.car_height / 2 - self.center_grav_x
@@ -299,7 +302,7 @@ class Car:
         corner_list = [cornerFR, cornerFL, cornerRR, cornerRL]
 
         for corner in corner_list:
-            tile = self.circuit.get_tile_at_pixel(corner[0], corner[1])
+            tile = self.circuit.get_tile_at_pixel(corner[0], corner[1], self.level)
             if tile is not None:
                 if tile.road_type == 2:
                     self.trigger_colision(corner)
@@ -503,7 +506,7 @@ class Car:
         x_final = 0
         y_final = 0
         for i in range(self.N_probes):
-            tile = self.circuit.get_tile_at_pixel(x_coords[i], y_coords[i])
+            tile = self.circuit.get_tile_at_pixel(x_coords[i], y_coords[i], self.level)
             if tile is not None:
                 if tile.road_type != 2:
                     x_final += self.normal_vec[i][0]
@@ -593,7 +596,7 @@ class Car:
         )
         wall_detect_coord = [cornerFR, cornerFL, cornerRR, cornerRL]
         for corner in wall_detect_coord:
-            tile = self.circuit.get_tile_at_pixel(corner[0], corner[1])
+            tile = self.circuit.get_tile_at_pixel(corner[0], corner[1], self.level)
             if tile is not None and tile.road_type == 2:
                 self.vx = -self.vx
                 self.vy = -self.vy
@@ -641,7 +644,7 @@ class Car:
         )
         wall_detect_coord = [cornerFR, cornerFL]
         for corner in wall_detect_coord:
-            tile = self.circuit.get_tile_at_pixel(corner[0], corner[1])
+            tile = self.circuit.get_tile_at_pixel(corner[0], corner[1], self.level)
             if tile is not None:
                 if tile.road_type == 2:
                     self.vx = -7.5
@@ -714,7 +717,7 @@ class Car:
         )
         wall_detect_coord = [cornerFR, cornerFL, cornerRR, cornerRL]
         for corner in wall_detect_coord:
-            tile = self.circuit.get_tile_at_pixel(corner[0], corner[1])
+            tile = self.circuit.get_tile_at_pixel(corner[0], corner[1], self.level)
             if tile is not None and tile.road_type == 2:
                 self.vx = -0.25 * self.vx
                 break  # un seul changement de sens même si 2 coins touchent le mur

@@ -9,6 +9,7 @@ from constants import TILE_SIZE
 references = [(48, 48, 48), (0, 255, 0), (127, 51, 0), (0,255,255), (255,0,0), (255,216,0), (128,0,255)]      #route, herbe, mur, glace, vibreur, sable, vide
 WALL_MAX_ERROR = 100 # erreur max (somme des carrés) pour qu'une tuile soit classée mur
 ROWS_PER_BLOCK = 256 # lignes de tuiles traitées à la fois, pour borner la mémoire sur les grands circuits
+NO_TILE = 255 # identifiant réservé : pas de tuile à cet endroit (niveau supérieur, hors des tabliers des ponts)
 
 def convert_track(chosen_track_path : str, cols : int, rows : int) -> np.ndarray:
     """Convertit une image de circuit en matrice d'ID de tuiles.
@@ -55,4 +56,20 @@ def convert_track(chosen_track_path : str, cols : int, rows : int) -> np.ndarray
                 closer &= error_tot <= WALL_MAX_ERROR # un mélange de couleurs (bord de vibreur, sable...) ne doit pas devenir un mur
             np.copyto(best_match_id, i, where=closer)
             np.copyto(best_error, error_tot, where=closer)
+    return matrix
+
+
+def convert_upper_track(chosen_track_path : str, cols : int, rows : int) -> np.ndarray:
+    """Convertit l'image du niveau supérieur (tabliers des ponts) en matrice d'ID de tuiles.
+
+    Même conversion que convert_track, mais les pixels qui ne sont pas opaques
+    donnent NO_TILE : il n'y a pas de tablier à cet endroit.
+    """
+    matrix = convert_track(chosen_track_path, cols, rows)
+    image = pygame.image.load(chosen_track_path)
+    resized = pygame.transform.smoothscale(image, (cols * TILE_SIZE, rows * TILE_SIZE))
+    alpha = pygame.surfarray.array_alpha(resized).swapaxes(0, 1)
+    if TILE_SIZE > 1:
+        alpha = alpha.reshape(rows, TILE_SIZE, cols, TILE_SIZE).mean(axis=(1, 3))
+    matrix[alpha < 255] = NO_TILE  # bord adouci par le redimensionnement : couleur mélangée, donc ignoré
     return matrix

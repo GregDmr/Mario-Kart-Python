@@ -65,6 +65,7 @@ GO_DURATION = FPS  # durée d'affichage du « GO », une fois la course lancée
 TIME_TRIAL_LAPS = 3  # tours d'un contre-la-montre
 TIME_TRIAL_COUNTDOWN = FPS  # décompte du départ en contre-la-montre : 1 seconde
 GHOST_ALPHA = 110  # opacité du fantôme du contre-la-montre (0 : invisible, 255 : opaque)
+LEVEL_HEIGHT = 2.0  # m, hauteur du tablier d'un pont (niveau 1) au-dessus du sol (niveau 0)
 
 # Caméra de la course
 CAMERA_MAX_ZOOM = 1.5  # zoom le plus fort (px écran par px monde), quand les karts suivis sont groupés

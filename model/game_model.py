@@ -137,6 +137,11 @@ class GameModel:
         # Rendu de la texture visuelle pour l'affichage Pygame
         self.circuit_texture_render = load(self.circuit.texture_path).convert_alpha()
         self.circuit_texture_render = scale(self.circuit_texture_render, (self.circuit.width, self.circuit.height))  # à la taille du monde
+        # Texture du niveau supérieur (ponts), dessinée par-dessus les karts du niveau 0 ; None si le circuit n'en a pas
+        self.circuit_upper_render = None
+        if self.circuit.upper_texture_path is not None:
+            self.circuit_upper_render = load(self.circuit.upper_texture_path).convert_alpha()
+            self.circuit_upper_render = scale(self.circuit_upper_render, (self.circuit.width, self.circuit.height))
 
         # Récupération des cubes d'items chargés par le circuit
         self.items = self.track_items()
@@ -180,6 +185,7 @@ class GameModel:
 
             # Instanciation de la voiture et du joueur associés
             car = Car(self.circuit, x, y, selected_car_index, angle)
+            car.level = spawn.get("level", 0)
 
             # Récupération du nom du perso du joueur
             char_name = CHARACTER_NAMES[selected_car_index]
@@ -239,7 +245,7 @@ class GameModel:
             on_track.append(player)
 
             # Chute dans le vide ou sortie de la map
-            if self.circuit.is_void(player.car.x, player.car.y):  
+            if self.circuit.is_void(player.car.x, player.car.y, player.car.level):  
                 player.start_respawn(audio_controller)
 
             # Mise à jour des points de passages franchis par le joueur
@@ -265,7 +271,7 @@ class GameModel:
 
             # Collision uniquement si l'objet est actif et qu'il touche la voiture
             for player in self.players:
-                if item.is_active and not player.is_respawning() and player.car.get_rect().colliderect(item.rect):
+                if item.is_active and not player.is_respawning() and item.level == player.car.level and player.car.get_rect().colliderect(item.rect):
                     item.collision(player, audio_controller)
 
         # Nettoyage de la liste d'items suivant le booléen to_remove
@@ -275,6 +281,8 @@ class GameModel:
         """Collision entre les voitures de deux joueurs, si elles se touchent"""
         car_a = player_a.car
         car_b = player_b.car
+        if car_a.level != car_b.level:  # l'une est sur un pont, l'autre dessous
+            return
         list_carpos = [(car_a.x, car_a.y), (car_b.x, car_b.y)]
         car_dist = self.compute_distance(list_carpos)
         if car_dist is None or car_dist >= car_a.colision_radius + car_b.colision_radius:
@@ -344,6 +352,8 @@ class GameModel:
         # On récupère l'item utilisé par le joueur pour savoir si on doit le déposer sur la piste
         drop_item = player.use_item(game_model=self, audio_controller=audio_controller)
         if drop_item:
+            # Niveau du kart, sauf si l'objet apparaît hors du tablier ou sur une zone d'accès
+            drop_item.level = self.circuit.level_after(*drop_item.rect.center, player.car.level)
             self.items.append(drop_item)
 
     def get_target_for_blueshell(self, launcher_player) -> Optional["Player"]:

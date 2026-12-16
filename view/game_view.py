@@ -92,6 +92,10 @@ class GameView:
         self.scaled_images: dict[
             tuple, tuple
         ] = {}  # Images d'objets déjà mises à la taille du zoom
+        self.upper_texture = None  # Texture du niveau supérieur (ponts) dont les tabliers sont découpés
+        self.upper_decks: list[
+            tuple[pygame.Rect, list]
+        ] = []  # Par tablier : sa zone dans le monde et ses copies (échelle, image), de la plus grande à la plus petite
 
     def draw(self, model: GameModel) -> None:
         """Dessine l'écran qui correspond à l'état du jeu"""
@@ -448,41 +452,51 @@ class GameView:
         if DEBUG:
             self._draw_checkpoints(model.circuit)
 
-        # Objets dessinés avant les karts, pour que les karts passent dessus
-        for item in model.items:
-            if view.colliderect(item.rect):
-                self._draw_item(item)
-
-        # Traces de pneus avant les karts, pour qu'elles restent sous les roues
+        # Niveau 0 (sol), puis les tabliers des ponts, puis niveau 1 : ce qui roule sous un pont est caché par lui
+        floors = (0,) if model.circuit_upper_render is None else (0, 1)
         mark_size = max(1, round(3 * self.camera.zoom))  # la trace fait 3 px dans le monde
-        for player in model.players:
-            for tire_mark in player.car.tire_mark_list:
-                if view.colliderect(tire_mark.rect):
-                    sprite, rect = tire_mark.mark_sprite()
-                    if mark_size != sprite.get_width():
-                        sprite = pygame.transform.scale(sprite, (mark_size, mark_size))
-                    # La trace s'efface en vieillissant
-                    alpha = 255 * tire_mark.lifespan // tire_mark.lifespan_init
-                    sprite.set_alpha(alpha)
-                    self.screen.blit(sprite, sprite.get_rect(center=self.camera.to_screen(*rect.center)))
-                # En pause, les traces ne vieillissent pas
-                if model.state == GameState.RACING:
-                    tire_mark.lifespan_decount()
+        for floor in floors:
+            if floor == 1:
+                self._draw_upper_texture(model.circuit_upper_render)
 
-        # Fantôme du contre-la-montre, transparent et sous les karts
-        if model.ghost is not None and model.ghost.visible:
-            self._draw_car(model.ghost.car, GHOST_ALPHA, view)
+            # Objets dessinés avant les karts, pour que les karts passent dessus
+            for item in model.items:
+                if item.level == floor and view.colliderect(item.rect):
+                    self._draw_item(item)
 
-        # Affichage des karts
-        for player in model.players:
-            # Fondu quand le kart retourne au point de passage
-            self._draw_car(player.car, self._kart_alpha(player), view)
-            if DEBUG:
-                # Rectangle de collision du kart
-                pygame.draw.rect(self.screen, (255, 0, 0), self._screen_rect(player.car.get_rect()), 1)
-                # Vitesse, angle et braquage, une ligne par joueur
-                surf_texte = player.car.debug_variables(self.font)
-                self.screen.blit(surf_texte, (10, 10 + 30 * player.index))
+            # Traces de pneus avant les karts, pour qu'elles restent sous les roues
+            for player in model.players:
+                for tire_mark in player.car.tire_mark_list:
+                    if tire_mark.level != floor:
+                        continue
+                    if view.colliderect(tire_mark.rect):
+                        sprite, rect = tire_mark.mark_sprite()
+                        if mark_size != sprite.get_width():
+                            sprite = pygame.transform.scale(sprite, (mark_size, mark_size))
+                        # La trace s'efface en vieillissant
+                        alpha = 255 * tire_mark.lifespan // tire_mark.lifespan_init
+                        sprite.set_alpha(alpha)
+                        self.screen.blit(sprite, sprite.get_rect(center=self.camera.to_screen(*rect.center)))
+                    # En pause, les traces ne vieillissent pas
+                    if model.state == GameState.RACING:
+                        tire_mark.lifespan_decount()
+
+            # Fantôme du contre-la-montre, transparent et sous les karts
+            if model.ghost is not None and model.ghost.visible and model.ghost.car.level == floor:
+                self._draw_car(model.ghost.car, GHOST_ALPHA, view)
+
+            # Affichage des karts
+            for player in model.players:
+                if player.car.level != floor:
+                    continue
+                # Fondu quand le kart retourne au point de passage
+                self._draw_car(player.car, self._kart_alpha(player), view)
+                if DEBUG:
+                    # Rectangle de collision du kart
+                    pygame.draw.rect(self.screen, (255, 0, 0), self._screen_rect(player.car.get_rect()), 1)
+                    # Vitesse, angle et braquage, une ligne par joueur
+                    surf_texte = player.car.debug_variables(self.font)
+                    self.screen.blit(surf_texte, (10, 10 + 30 * player.index))
         if DEBUG:
             # Position de la souris, pratique pour placer les points de passage
             mx, my = pygame.mouse.get_pos()
@@ -543,6 +557,55 @@ class GameView:
         else:
             part = pygame.transform.scale(level.subsurface(area), size)
         self.screen.blit(part, (round((area.left - left) * ratio), round((area.top - top) * ratio)))
+
+    def _upper_decks_for(self, texture: pygame.Surface) -> list[tuple[pygame.Rect, list]]:
+        """Tabliers de la texture du niveau supérieur : la zone de chacun dans le monde et ses copies de plus en plus petites"""
+        if texture is not self.upper_texture:  # nouveau circuit : découpage calculé une seule fois
+            self.upper_texture = texture
+            self.upper_decks = []
+            min_scale = max(WINDOW_WIDTH / texture.get_width(), WINDOW_HEIGHT / texture.get_height())
+            # Un rectangle par tablier : le reste de la texture est transparent et n'est jamais dessiné
+            for bounds in pygame.mask.from_surface(texture, 0).get_bounding_rects():
+                deck = texture.subsurface(bounds)
+                levels = [(1.0, deck)]
+                scale = 1.0
+                while scale > min_scale + 0.001:
+                    scale = max(scale * WORLD_LEVEL_STEP, min_scale)
+                    size = (max(1, round(bounds.width * scale)), max(1, round(bounds.height * scale)))
+                    levels.append((scale, pygame.transform.smoothscale(deck, size)))
+                self.upper_decks.append((bounds, levels))
+        return self.upper_decks
+
+    def _draw_upper_texture(self, texture: pygame.Surface) -> None:
+        """Dessine les tabliers des ponts (texture du niveau supérieur, transparente ailleurs) vus par la caméra"""
+        view = self.camera.view_rect()
+        for bounds, levels in self._upper_decks_for(texture):
+            visible = bounds.clip(view)
+            if visible.width == 0 or visible.height == 0:  # tablier hors de l'écran
+                continue
+            # Plus petite copie encore assez détaillée pour ce zoom
+            level = levels[0][1]
+            for level_scale, level_surface in levels:
+                if level_scale >= self.camera.zoom - 0.001:
+                    level = level_surface
+            scale_x = level.get_width() / bounds.width
+            scale_y = level.get_height() / bounds.height
+            # Partie de la copie qui correspond à la zone visible, arrondie au pixel vers l'extérieur
+            area = pygame.Rect(
+                int((visible.left - bounds.left) * scale_x),
+                int((visible.top - bounds.top) * scale_y),
+                int(visible.width * scale_x) + 2,
+                int(visible.height * scale_y) + 2,
+            ).clip(level.get_rect())
+            left, top = self.camera.to_screen(bounds.left + area.left / scale_x, bounds.top + area.top / scale_y)
+            right, bottom = self.camera.to_screen(bounds.left + area.right / scale_x, bounds.top + area.bottom / scale_y)
+            size = (max(1, right - left), max(1, bottom - top))
+            part = level.subsurface(area)
+            if size[0] > area.width:  # zoom avant : lissé, comme la texture du circuit
+                part = pygame.transform.smoothscale(part, size)
+            elif size != area.size:
+                part = pygame.transform.scale(part, size)
+            self.screen.blit(part, (left, top))
 
     def _blit_world(self, image: pygame.Surface, center: tuple, alpha: int = 255) -> None:
         """Dessine une image dont le centre est au point donné du monde, mise à la taille du zoom"""
@@ -614,6 +677,9 @@ class GameView:
                 self.hint_font.render(label, True, color),
                 (rect.right + 4, rect.top),
             )
+        # Zones d'accès aux ponts
+        for ramp in circuit.ramps:
+            pygame.draw.rect(self.screen, (0, 160, 255), self._screen_rect(ramp), 2)
 
     def _kart_alpha(self, player) -> int:
         """Opacité du kart (0 : invisible, 255 : opaque) : fondu de disparition, puis de réapparition au point de passage"""

@@ -2,7 +2,8 @@ from model.road_tile import RoadTile
 from constants import TILE_SIZE, WINDOW_WIDTH, WINDOW_HEIGHT
 import json
 import os
-from tools.track_converter import convert_track
+import pygame
+from tools.track_converter import convert_track, convert_upper_track, NO_TILE
 from model.item import ItemBox, BoostPad, OilSpill
 from model.checkpoint import Checkpoint
 
@@ -47,6 +48,15 @@ class Circuit:
         # Dimensions de la grille de tuiles
         self.rows, self.cols = self.grid.shape
 
+        # Niveau supérieur (ponts), facultatif : grille des tabliers, texture dessinée par-dessus le niveau 0, zones d'accès
+        self.upper_grid = None
+        self.upper_texture_path = None
+        upper_layout_path = os.path.join(track_dir, f"{self.name}_layout_haut.png")
+        if os.path.exists(upper_layout_path):
+            self.upper_grid = convert_upper_track(upper_layout_path, self.cols, self.rows)
+            self.upper_texture_path = os.path.join(track_dir, f"{self.name}_haut.png")
+        self.ramps = [pygame.Rect(ramp["x"], ramp["y"], ramp["width"], ramp["height"]) for ramp in config.get("ramps", [])]
+
     def load_items(self, config):
         """Chargement des items indiqués pour chaque circuit dans le JSON"""
         class_to_key = {
@@ -57,7 +67,11 @@ class Circuit:
         liste_items = []
         for cls, json_key in class_to_key.items():
             for data in config.get(json_key, []):
-                liste_items.append(cls(**data))
+                data = dict(data)
+                level = data.pop("level", 0)  # niveau de l'objet (1 : sur un pont), absent des constructeurs
+                item = cls(**data)
+                item.level = level
+                liste_items.append(item)
         return liste_items
 
     def read_checkpoint(self, data: dict) -> Checkpoint:
@@ -70,39 +84,62 @@ class Circuit:
             data["angle"],
             data["respawn_x"],
             data["respawn_y"],
+            data.get("level"),
         )
 
-    def get_tile(self, col: int, row: int) -> RoadTile | None:
-        """Récupération d'une tuile, va servir à déterminer l'interaction voiture / sol"""
+    def get_tile(self, col: int, row: int, level: int = 0) -> RoadTile | None:
+        """Récupération d'une tuile, va servir à déterminer l'interaction voiture / sol. Au niveau 1, c'est celle du tablier s'il y en a un"""
 
         # On vérifie si la tuile est bien dans la matrice 2D
         if 0 <= row < self.rows and 0 <= col < self.cols:
+            if level == 1 and self.upper_grid is not None and self.upper_grid[row][col] != NO_TILE:
+                return RoadTile(col=col, row=row, road_type=int(self.upper_grid[row][col]))
             return RoadTile(col=col, row=row, road_type=int(self.grid[row][col]))
         return None
 
-    def get_tile_at_pixel(self, px: float, py: float) -> RoadTile | None:
-        """Permet de récupérer la tuile correspondant à une coordonnée (x,y)"""
+    def get_tile_at_pixel(self, px: float, py: float, level: int = 0) -> RoadTile | None:
+        """Permet de récupérer la tuile correspondant à une coordonnée (x,y), au niveau donné"""
 
         # On recalcule la cooordonnée de la tuile
         col = int(px // TILE_SIZE)
         row = int(py // TILE_SIZE)
 
         # On récupère la tuile associée à (x,y)
-        return self.get_tile(col, row)
+        return self.get_tile(col, row, level)
 
-    def is_wall(self, px: float, py: float) -> bool:
+    def is_wall(self, px: float, py: float, level: int = 0) -> bool:
         """Vérifie si la position (px, py) en pixel touche un mur (mur = 2 selon track_converter)"""
-        tile = self.get_tile_at_pixel(px, py)
+        tile = self.get_tile_at_pixel(px, py, level)
         if tile is None:
             return True
         return tile.road_type == 2
 
-    def is_void(self, px: float, py: float) -> bool:
+    def is_void(self, px: float, py: float, level: int = 0) -> bool:
         """Vérifie si la position (px, py) en pixel est dans le vide (vide = 6 selon track_converter) ou hors de la carte"""
-        tile = self.get_tile_at_pixel(px, py)
+        tile = self.get_tile_at_pixel(px, py, level)
         if tile is None:
             return True
         return tile.road_type == 6
+
+    def has_deck(self, px: float, py: float) -> bool:
+        """Indique s'il y a un tablier de pont (niveau 1) au-dessus du point (px, py)"""
+        if self.upper_grid is None:
+            return False
+        col = int(px // TILE_SIZE)
+        row = int(py // TILE_SIZE)
+        if 0 <= row < self.rows and 0 <= col < self.cols:
+            return self.upper_grid[row][col] != NO_TILE
+        return False
+
+    def level_after(self, px: float, py: float, level: int) -> int:
+        """Niveau d'un kart ou d'un objet au sol arrivé en (px, py) : il monte par une zone d'accès, il retombe quand il n'a plus de tablier sous lui"""
+        if not self.has_deck(px, py):
+            return 0
+        if level == 0:
+            for ramp in self.ramps:
+                if ramp.collidepoint(px, py):
+                    return 1
+        return level
 
     def pixel_width(self) -> int:
         """Calcule et retourne la largeur totale du circuit en pixels"""

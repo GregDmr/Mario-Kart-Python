@@ -19,6 +19,7 @@ class Item(ABC):
         self.is_active = True  # Visibilité ou interaction sur la piste
         self.to_remove = False  # Indique si l'objet doit être détruit ou non (Pour les objets à usage unique)
         self.icon = None # Icone pour l'affichage HUD
+        self.level = 0  # Niveau du circuit où se trouve l'objet (0 : sol, 1 : tablier d'un pont)
 
         # Chargement de l'image brute en préservant le canal alpha (transparence)
         raw_img = pygame.image.load(str(image_path)).convert_alpha() 
@@ -278,7 +279,7 @@ class GreenShell(Item):
         bounce = False
 
         # Vérification si la carapace tombe dans le vide
-        if circuit.is_void(self.pos.x, self.pos.y):
+        if circuit.is_void(self.pos.x, self.pos.y, self.level):
             self.to_remove = True
             audio_controller.play_sound("greenshell_break")
             return
@@ -290,7 +291,7 @@ class GreenShell(Item):
         next_x = self.pos.x + self.velocity.x
 
         # On vérifie si la prochaine coordonnées suivant x est un mur
-        if circuit.is_wall(next_x + decalage_x, self.pos.y):
+        if circuit.is_wall(next_x + decalage_x, self.pos.y, self.level):
             # S'il s'agit d'un mur, on inverse la vitesse suivant x car il s'agit d'un rebond horizontal
             self.velocity.x *= -1
             self.bounces_left -= 1
@@ -303,7 +304,7 @@ class GreenShell(Item):
         decalage_y = radius if self.velocity.y > 0 else -radius
         next_y = self.pos.y + self.velocity.y
 
-        if circuit.is_wall(self.pos.x, next_y + decalage_y):
+        if circuit.is_wall(self.pos.x, next_y + decalage_y, self.level):
             self.velocity.y *= -1  # Rebond vertical
             self.bounces_left -= 1
             bounce = True
@@ -312,6 +313,7 @@ class GreenShell(Item):
 
         # Synchronisation de la hitbox Pygame
         self.rect.center = (int(self.pos.x), int(self.pos.y))
+        self.level = circuit.level_after(self.pos.x, self.pos.y, self.level)
 
         # Gestion des SFX et de la destruction après épuisement des rebonds
         if bounce:
@@ -460,6 +462,7 @@ class BlueShell(Item):
         # Maj position et recentrage
         self.pos += self.dir * self.speed
         self.rect.center = (int(self.pos.x), int(self.pos.y))
+        self.level = self.target_player.car.level  # elle vole : elle rejoint sa cible quel que soit son niveau
 
 
     def collision(self, player, audio_controller) -> None:
@@ -555,13 +558,14 @@ class Bobomb(Item):
 
         # Recalcul du centre de la hitbox Pygame
         self.rect.center = (int(self.pos.x), int(self.pos.y))
+        self.level = circuit.level_after(self.pos.x, self.pos.y, self.level)
 
         # Vérification des interactions avec le circuit (vide + mur)
-        if circuit.is_void(self.pos.x, self.pos.y):
+        if circuit.is_void(self.pos.x, self.pos.y, self.level):
             self.to_remove = True
             return
         
-        if circuit.is_wall(self.pos.x, self.pos.y):
+        if circuit.is_wall(self.pos.x, self.pos.y, self.level):
             self.explosion(audio_controller)
 
     def collision(self, player, audio_controller) -> None:

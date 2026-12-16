@@ -24,6 +24,7 @@ class Player:
             car.y,
             car.angle,
         )  # dernier point franchi (x, y, angle), le départ au début
+        self.respawn_level = car.level  # niveau du circuit où la voiture réapparaît
         self.respawn_timer = 0  # images restantes avant de reprendre la main après un retour au point de passage
 
     def use_item(self, game_model, audio_controller):
@@ -41,6 +42,7 @@ class Player:
         """Ramène la voiture au dernier point de passage franchi, à l'arrêt"""
         x, y, angle = self.respawn_point
         self.car.reset(x, y, angle)
+        self.car.level = self.respawn_level
 
     def start_respawn(self, audio_controller) -> None:
         """Arrête la voiture sur place et lance sa disparition avant le retour au dernier point de passage"""
@@ -64,13 +66,15 @@ class Player:
         """Valide le prochain point de passage, ou la ligne d'arrivée une fois tous les points franchis"""
         if self.next_checkpoint < len(circuit.checkpoints):
             checkpoint = circuit.checkpoints[self.next_checkpoint]
-            if checkpoint.contains(self.car.x, self.car.y):
+            if checkpoint.contains(self.car.x, self.car.y, self.car.level):
                 self.next_checkpoint += 1
                 self.respawn_point = checkpoint.respawn_position()
-        elif circuit.finish_line.contains(self.car.x, self.car.y):
+                self.respawn_level = checkpoint.level or 0
+        elif circuit.finish_line.contains(self.car.x, self.car.y, self.car.level):
             self.laps += 1
             self.next_checkpoint = 0
             self.respawn_point = circuit.finish_line.respawn_position()
+            self.respawn_level = circuit.finish_line.level or 0
             if self.laps < circuit.laps:  # à l'arrivée, le modèle joue le son de fin de course
                 if self.laps == circuit.laps - 1:  # le joueur entame son dernier tour
                     audio_controller.play_sound("last_lap")

@@ -8,9 +8,9 @@ class Ghost:
 
     def __init__(self, circuit: Circuit, data: dict):
         """Crée le fantôme à partir des données enregistrées ({"car", "total", "frames"})"""
-        self.frames: list[list[float]] = data["frames"]  # pose du kart à la fin de chaque image : [x, y, angle, braquage]
+        self.frames: list[list[float]] = data["frames"]  # pose du kart à la fin de chaque image : [x, y, angle, braquage, niveau]
         self.total: float = data["total"]  # temps de la course enregistrée (s)
-        x, y, angle, _ = self.frames[0]
+        x, y, angle = self.frames[0][:3]
         # La voiture sert seulement au dessin (sprite du personnage, roues avant) : sa physique n'est jamais calculée
         self.car = Car(circuit, x, y, data["car"], angle)
         self.visible = True
@@ -21,4 +21,6 @@ class Ghost:
         if frame >= len(self.frames):
             self.visible = False
             return
-        self.car.x, self.car.y, self.car.angle, self.car.steering_angle = self.frames[frame]
+        pose = self.frames[frame]
+        self.car.x, self.car.y, self.car.angle, self.car.steering_angle = pose[:4]
+        self.car.level = pose[4] if len(pose) > 4 else 0  # les anciens enregistrements n'ont pas de niveau

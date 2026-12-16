@@ -58,7 +58,7 @@ class Tire :
         dist_to_last = math.sqrt((self.last_mark_gen[0]-pos_x)**2 + (self.last_mark_gen[1] - pos_y)**2)
         if dist_to_last>=2 and current_slip> 0.15:
             self.last_mark_gen = (pos_x,pos_y)
-            return TireMark(pos_x,pos_y,400,r,g,b)
+            return TireMark(pos_x,pos_y,400,r,g,b,self.car.level)
         else:
             return None
             
@@ -69,7 +69,7 @@ class Tire :
 
         pos_x = self.car.x + ppm*self.offset_width*cosd(self.car.angle) + ppm*self.offset_length*sind(self.car.angle)
         pos_y = self.car.y - ppm*self.offset_width*sind(self.car.angle) + ppm*self.offset_length*cosd(self.car.angle)
-        current_tile = self.car.circuit.get_tile_at_pixel(pos_x,pos_y) #objet RoadTile
+        current_tile = self.car.circuit.get_tile_at_pixel(pos_x,pos_y,self.car.level) #objet RoadTile
         return current_tile
 
     def compute_rot_speed_tire(self,Fx):
