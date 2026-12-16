@@ -1,0 +1,518 @@
+"""Génère les circuits de test plus grands que l'écran : grille de terrains, texture et fichier JSON.
+
+Lancer depuis la racine du projet : python tools/make_circuits.py
+Chaque circuit de CIRCUITS est décrit par les coins de son tracé (segments horizontaux et verticaux,
+reliés par des virages arrondis). Les étapes sont séparées pour pouvoir en ajouter : ligne centrale
+(Centerline), grille de terrains (build_layout), texture (build_texture), description JSON (build_json).
+Un pont ou des jump pads s'ajouteront comme de nouvelles clés de la description, lues par ces étapes.
+"""
+import json
+import math
+import os
+import sys
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from constants import WINDOW_WIDTH, WINDOW_HEIGHT, PATH_TRACKS  # noqa: E402
+
+# Terrains, dans l'ordre des identifiants de tools/track_converter.py
+ROAD, GRASS, WALL, ICE, KERB, SAND, VOID = range(7)
+LAYOUT_COLORS = [(48, 48, 48), (0, 255, 0), (127, 51, 0), (0, 255, 255), (255, 0, 0), (255, 216, 0), (128, 0, 255)]
+
+ROAD_WIDTH = 180  # px
+HALF_ROAD = ROAD_WIDTH // 2
+DEFAULT_RADIUS = 210  # rayon d'un virage sur la ligne centrale (rayon intérieur : 120 px)
+KERB_WIDTH = 16  # vibreur posé contre le bord intérieur du virage
+KERB_OVERRUN = 24  # longueur dont le vibreur dépasse du virage, à l'entrée et à la sortie
+BORDER_WALL = 24  # épaisseur du mur qui entoure le monde
+INNER_WALL = 22  # épaisseur des murs intérieurs
+WALL_CLEARANCE = 30  # herbe minimale entre un mur intérieur et le bord de la route
+MIN_ROAD_GAP = 60  # herbe minimale entre deux portions de route voisines
+STEP = 2  # px entre deux points calculés de la ligne centrale
+CENTERLINE_SPACING = 40  # px entre deux points de la ligne centrale écrite dans le JSON
+CHECKPOINT_DEPTH = 30  # épaisseur d'un point de passage dans le sens de la course
+CHECKPOINT_REACH = 220  # débord maximal d'un point de passage de chaque côté de la route
+CHECKPOINT_MIN_STRAIGHT = 150  # ligne droite minimale pour y poser un point de passage
+START_ROW_GAP = 70  # px entre les deux rangées de la grille de départ
+START_SIDE = 42  # écart latéral d'un kart par rapport au milieu de la route
+FINISH_AHEAD = 40  # px entre la première rangée et la ligne d'arrivée
+FINISH_DEPTH = 34
+MAX_PNG_SIZE = 5_000_000  # octets
+
+CIRCUITS = [
+    {
+        "id": "ID_101",
+        "name": "Grand_Tour",
+        "scale": 2,  # monde de 2 x 2 écrans
+        "laps": 3,
+        # Coins du tracé dans le sens de la course ; la ligne droite de départ va du coin 0 au coin 1
+        "corners": [(250, 1460), (2710, 1460), (2710, 170), (1500, 170), (1500, 600), (2260, 600), (2260, 1030),
+                    (1050, 1030), (1050, 170), (250, 170), (250, 600), (680, 600), (680, 1030), (250, 1030)],
+        "radii": {1: 450, 2: 350},  # virages plus larges que DEFAULT_RADIUS, par numéro de coin
+        "start": 0.22,  # position de la grille sur la ligne droite de départ (0 : début, 1 : fin)
+        "kerbs": [3, 4, 5, 6, 7, 8, 10, 11, 12, 13],  # coins avec un vibreur à l'intérieur
+        "sand": [(2720, 1480, 260, 230), (2740, 150, 230, 200)],  # ellipses (centre x, y, demi-axes), hors route
+        "ice": [(6, 0.56, 0.82)],  # (ligne droite, début, fin) : la ligne droite n part du coin n
+        "walls": [[(24, 815), (390, 815)], [(1300, 1245), (2000, 1245)], [(1275, 330), (1275, 830)]],
+        "item_boxes": [(0, 0.75), (2, 0.3), (6, 0.2), (7, 0.22)],  # (ligne droite, position) : rangée de trois cubes
+        "boost_pads": [(0, 0.45), (1, 0.3), (8, 0.25)],
+        "oil_spills": [(1, 0.74, -30), (2, 0.8, -40)],  # (ligne droite, position, décalage latéral)
+    },
+    {
+        "id": "ID_102",
+        "name": "Circuit_Geant",
+        "scale": 3,  # monde de 3 x 3 écrans
+        "laps": 2,
+        "corners": [(300, 2278), (4150, 2278), (4150, 1430), (3300, 1430), (3300, 1850), (2400, 1850), (2400, 1010),
+                    (4150, 1010), (4150, 170), (2900, 170), (2900, 590), (1900, 590), (1900, 170), (300, 170),
+                    (300, 1010), (1900, 1010), (1900, 1850), (1000, 1850), (1000, 1430), (300, 1430)],
+        "radii": {0: 300, 1: 500, 2: 300, 7: 300, 8: 400, 13: 350},
+        "start": 0.12,
+        "kerbs": [3, 4, 5, 6, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19],
+        "sand": [(4170, 2300, 300, 260), (4180, 150, 260, 220), (270, 150, 240, 210)],
+        "ice": [(6, 0.2, 0.44), (12, 0.25, 0.45)],
+        "walls": [[(2500, 2064), (3300, 2064)], [(1100, 2064), (1800, 2064)], [(600, 1220), (1300, 1220)],
+                  [(2150, 1150), (2150, 1750)], [(3300, 500), (3700, 500), (3700, 750)]],
+        "item_boxes": [(0, 0.78), (6, 0.1), (10, 0.25), (12, 0.12), (14, 0.62), (16, 0.25)],
+        "boost_pads": [(0, 0.3), (6, 0.75), (8, 0.7), (14, 0.2)],
+        "oil_spills": [(4, 0.3, 35), (12, 0.72, -40), (15, 0.3, 30)],
+    },
+]
+
+
+def heading_angle(dx: float, dy: float) -> int:
+    """Angle d'un kart (degrés) qui roule dans la direction (dx, dy) : 90 vers +x, 0 vers +y"""
+    return round(math.degrees(math.atan2(dx, dy))) % 360
+
+
+class Centerline:
+    """Ligne centrale du tracé : points régulièrement espacés, lignes droites et virages"""
+
+    def __init__(self, corners: list, radii: dict, start: float):
+        """Calcule la ligne à partir des coins ; elle commence à la grille de départ, sur la ligne droite 0"""
+        count = len(corners)
+        self.arcs = []  # un virage par coin : centre, rayon, directions d'entrée et de sortie
+        for i, corner in enumerate(corners):
+            radius = radii.get(i, DEFAULT_RADIUS)
+            d_in = self.direction(corners[i - 1], corner)
+            d_out = self.direction(corner, corners[(i + 1) % count])
+            center = (corner[0] + (d_out[0] - d_in[0]) * radius, corner[1] + (d_out[1] - d_in[1]) * radius)
+            self.arcs.append({"center": center, "radius": radius, "d_in": d_in, "d_out": d_out,
+                              "entry": (corner[0] - d_in[0] * radius, corner[1] - d_in[1] * radius),
+                              "exit": (corner[0] + d_out[0] * radius, corner[1] + d_out[1] * radius)})
+
+        # Ligne droite n : de la sortie du virage n à l'entrée du virage n + 1
+        self.straights = []
+        for i in range(count):
+            begin, end = self.arcs[i]["exit"], self.arcs[(i + 1) % count]["entry"]
+            direction = self.arcs[i]["d_out"]
+            length = (end[0] - begin[0]) * direction[0] + (end[1] - begin[1]) * direction[1]
+            if length < 0:
+                raise ValueError(f"Ligne droite {i} trop courte pour les rayons de ses deux virages")
+            self.straights.append({"begin": begin, "direction": direction, "length": length})
+
+        # Points de la ligne, tous les STEP px : (x, y, dx, dy), en partant du début de la ligne droite 0
+        points = []
+        for i in range(count):
+            straight = self.straights[i]
+            straight["s"] = len(points) * STEP  # abscisse du début de la ligne droite, avant décalage du départ
+            for k in range(round(straight["length"] / STEP)):
+                points.append(self.straight_point(i, k * STEP))
+            arc = self.arcs[(i + 1) % count]
+            arc["s"] = len(points) * STEP
+            steps = max(1, round(arc["radius"] * math.pi / 2 / STEP))
+            arc["points"] = [self.arc_point(arc, math.pi / 2 * k / steps) for k in range(steps)]
+            points += arc["points"]
+
+        # La ligne commence à la grille de départ : on décale les points et les abscisses
+        shift = round(self.straights[0]["length"] * start / STEP)
+        self.points = points[shift:] + points[:shift]
+        self.length = len(points) * STEP
+        for piece in self.straights + self.arcs:
+            piece["s"] = (piece["s"] - shift * STEP) % self.length
+        self.start_offset = shift * STEP  # distance entre le début de la ligne droite 0 et la grille
+
+    @staticmethod
+    def direction(a: tuple, b: tuple) -> tuple:
+        """Direction unitaire de a vers b, qui doivent être alignés sur un axe"""
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        if (dx == 0) == (dy == 0):
+            raise ValueError(f"Segment {a} -> {b} ni horizontal ni vertical")
+        return ((dx > 0) - (dx < 0), (dy > 0) - (dy < 0))
+
+    def straight_point(self, index: int, distance: float) -> tuple:
+        """Point (x, y, dx, dy) à la distance donnée du début de la ligne droite"""
+        straight = self.straights[index]
+        (x, y), (dx, dy) = straight["begin"], straight["direction"]
+        return (x + dx * distance, y + dy * distance, dx, dy)
+
+    @staticmethod
+    def arc_point(arc: dict, t: float) -> tuple:
+        """Point (x, y, dx, dy) du virage au paramètre t, de 0 (entrée) à pi / 2 (sortie)"""
+        (cx, cy), radius, d_in, d_out = arc["center"], arc["radius"], arc["d_in"], arc["d_out"]
+        x = cx + radius * (-d_out[0] * math.cos(t) + d_in[0] * math.sin(t))
+        y = cy + radius * (-d_out[1] * math.cos(t) + d_in[1] * math.sin(t))
+        dx = d_out[0] * math.sin(t) + d_in[0] * math.cos(t)
+        dy = d_out[1] * math.sin(t) + d_in[1] * math.cos(t)
+        return (x, y, dx, dy)
+
+    def at(self, s: float) -> tuple:
+        """Point (x, y, dx, dy) à l'abscisse s (px parcourus depuis la grille de départ)"""
+        return self.points[round(s / STEP) % len(self.points)]
+
+    def on_straight(self, index: int, fraction: float, side: float = 0) -> tuple:
+        """Point (x, y, dx, dy) d'une ligne droite, à la fraction donnée, décalé de side px vers la droite"""
+        x, y, dx, dy = self.straight_point(index, self.straights[index]["length"] * fraction)
+        return (x - dy * side, y + dx * side, dx, dy)
+
+    def polyline(self, points: list = None) -> np.ndarray:
+        """Points (les siens par défaut) au format des fonctions de dessin d'OpenCV"""
+        points = self.points if points is None else points
+        return np.array([[round(p[0]), round(p[1])] for p in points], dtype=np.int32).reshape(-1, 1, 2)
+
+
+def stroke(shape: tuple, polyline: np.ndarray, thickness: int) -> np.ndarray:
+    """Masque booléen d'un trait de l'épaisseur donnée le long de la ligne brisée"""
+    mask = np.zeros(shape, dtype=np.uint8)
+    cv2.polylines(mask, [polyline], False, 255, thickness, cv2.LINE_8)
+    return mask > 0
+
+
+def build_layout(circuit: dict, line: Centerline, width: int, height: int) -> dict:
+    """Grille de terrains du circuit, avec les cartes utiles au dessin de la texture"""
+    shape = (height, width)
+    xs = np.arange(width, dtype=np.float32)[None, :]
+    ys = np.arange(height, dtype=np.float32)[:, None]
+
+    # Distance de chaque pixel à la ligne centrale : la route est tout ce qui est à moins d'une demi-largeur
+    not_line = np.full(shape, 255, dtype=np.uint8)
+    cv2.polylines(not_line, [line.polyline()], True, 0, 1, cv2.LINE_8)
+    distance = cv2.distanceTransform(not_line, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    road = distance <= HALF_ROAD
+
+    types = np.full(shape, GRASS, dtype=np.uint8)
+    for cx, cy, rx, ry in circuit.get("sand", []):
+        types[((xs - cx) / rx) ** 2 + ((ys - cy) / ry) ** 2 <= 1] = SAND
+
+    walls = np.zeros(shape, dtype=bool)
+    walls[:BORDER_WALL, :] = walls[-BORDER_WALL:, :] = walls[:, :BORDER_WALL] = walls[:, -BORDER_WALL:] = True
+    inner_walls = np.zeros(shape, dtype=bool)
+    for wall in circuit.get("walls", []):
+        inner_walls |= stroke(shape, np.array(wall, dtype=np.int32).reshape(-1, 1, 2), INNER_WALL)
+    if (distance[inner_walls] < HALF_ROAD + WALL_CLEARANCE).any():
+        raise ValueError(f"{circuit['name']} : un mur intérieur est trop près de la route")
+    if (distance[walls] < HALF_ROAD + WALL_CLEARANCE).any():
+        raise ValueError(f"{circuit['name']} : la route est trop près du bord du monde")
+    types[walls | inner_walls] = WALL
+    types[road] = ROAD
+
+    for index, begin, end in circuit.get("ice", []):
+        # Rectangle en travers de la route, entre les deux positions de la ligne droite
+        side = HALF_ROAD + 4
+        corners = [line.on_straight(index, fraction, offset)[:2]
+                   for fraction, offset in ((begin, -side), (begin, side), (end, side), (end, -side))]
+        patch = np.zeros(shape, dtype=np.uint8)
+        cv2.fillPoly(patch, [np.array(corners, dtype=np.int32).reshape(-1, 1, 2)], 255)
+        types[(patch > 0) & road] = ICE
+
+    # Vibreurs : bande contre le bord de la route, à l'intérieur du virage ; la parité sert aux rayures de la texture
+    stripes = np.zeros(shape, dtype=np.uint8)
+    band = (distance > HALF_ROAD) & (distance <= HALF_ROAD + KERB_WIDTH)
+    for corner in circuit.get("kerbs", []):
+        arc = line.arcs[corner]
+        (cx, cy), radius, d_in, d_out = arc["center"], arc["radius"], arc["d_in"], arc["d_out"]
+        inside = (xs - cx) ** 2 + (ys - cy) ** 2 < radius ** 2
+        # Quart de plan du virage, vu de son centre, prolongé de KERB_OVERRUN px sur les lignes droites
+        sector = (((xs - cx) * -d_out[0] + (ys - cy) * -d_out[1] >= -KERB_OVERRUN)
+                  & ((xs - cx) * d_in[0] + (ys - cy) * d_in[1] >= -KERB_OVERRUN))
+        kerb = band & inside & sector
+        types[kerb] = KERB
+        around = np.arctan2(ys - cy, xs - cx) * (radius - HALF_ROAD)  # px parcourus le long du vibreur
+        stripes[kerb] = (np.floor(around / 22) % 2).astype(np.uint8)[kerb]
+    return {"types": types, "distance": distance, "stripes": stripes}
+
+
+def reach(maps: dict, point: tuple, side: int) -> int:
+    """Distance jusqu'où une zone posée en travers de la route peut déborder d'un côté (1 : droite, -1 : gauche).
+    Elle s'arrête à un mur, au bord du monde, ou à mi-chemin d'une autre portion de route"""
+    x, y, dx, dy = point
+    height, width = maps["types"].shape
+    for t in range(HALF_ROAD, HALF_ROAD + CHECKPOINT_REACH):
+        px, py = round(x - dy * side * t), round(y + dx * side * t)
+        if not (0 <= px < width and 0 <= py < height) or maps["types"][py, px] == WALL:
+            return t - 1
+        if maps["distance"][py, px] < t - 1.5:  # une autre portion de route est plus proche que celle-ci
+            return t - 4
+    return HALF_ROAD + CHECKPOINT_REACH
+
+
+def zone(line: Centerline, maps: dict, s: float, depth: int) -> dict:
+    """Zone en travers de la route à l'abscisse s (point de passage ou ligne d'arrivée), au format du JSON"""
+    point = line.at(s)
+    x, y, dx, dy = point
+    right, left = reach(maps, point, 1), reach(maps, point, -1)
+    # Coins de la zone : depth dans le sens de la course, de -left à +right en travers
+    xa, ya = x + dy * left, y - dx * left
+    xb, yb = x - dy * right + dx * depth, y + dx * right + dy * depth
+    return {"x": round(min(xa, xb)), "y": round(min(ya, yb)),
+            "width": round(abs(xb - xa)), "height": round(abs(yb - ya)),
+            "angle": heading_angle(dx, dy),
+            "respawn_x": round(x + dx * depth / 2), "respawn_y": round(y + dy * depth / 2)}
+
+
+def build_json(circuit: dict, line: Centerline, maps: dict) -> dict:
+    """Description du circuit au format des fichiers ID_xxx.json"""
+    x, y, dx, dy = line.at(0)
+    angle = heading_angle(dx, dy)
+    starts = []
+    for row in range(2):  # joueurs 1 et 2 devant, 3 et 4 derrière ; numéros impairs à droite
+        for side in (1, -1):
+            starts.append({"player_id": len(starts) + 1,
+                           "x": round(x - dx * row * START_ROW_GAP - dy * side * START_SIDE),
+                           "y": round(y - dy * row * START_ROW_GAP + dx * side * START_SIDE),
+                           "angle": angle})
+
+    # Un point de passage au milieu de chaque ligne droite assez longue, dans l'ordre de la course
+    finish_s = FINISH_AHEAD
+    checkpoints = []
+    for index, straight in enumerate(line.straights):
+        begin, length = straight["s"], straight["length"]
+        if index == 0:  # la ligne droite de départ : seulement la partie après la ligne d'arrivée
+            begin, length = finish_s + 200, length - line.start_offset - finish_s - 200
+        if length >= CHECKPOINT_MIN_STRAIGHT:
+            checkpoints.append(zone(line, maps, begin + length / 2 - CHECKPOINT_DEPTH / 2, CHECKPOINT_DEPTH))
+
+    boxes = []
+    for index, fraction in circuit.get("item_boxes", []):
+        for side in (-55, 0, 55):
+            px, py, _, _ = line.on_straight(index, fraction, side)
+            boxes.append({"x": round(px), "y": round(py)})
+    pads = []
+    for index, fraction in circuit.get("boost_pads", []):
+        px, py, pdx, pdy = line.on_straight(index, fraction)
+        # Le sprite du boost pointe vers le haut de l'écran : on le tourne dans le sens de la course
+        pads.append({"x": round(px), "y": round(py), "angle": (heading_angle(pdx, pdy) + 180) % 360})
+    spills = []
+    for index, fraction, side in circuit.get("oil_spills", []):
+        px, py, _, _ = line.on_straight(index, fraction, side)
+        spills.append({"x": round(px), "y": round(py)})
+
+    spacing = CENTERLINE_SPACING // STEP
+    return {
+        "track_name": circuit["name"],
+        "track_id": circuit["id"],
+        "laps": circuit["laps"],
+        "scale": circuit["scale"],
+        "starting_positions": starts,
+        "checkpoints": checkpoints,
+        "finish_line": zone(line, maps, finish_s, FINISH_DEPTH),
+        "item_boxes": boxes,
+        "boost_pads": pads,
+        "oil_spills": spills,
+        "centerline": [[round(p[0]), round(p[1])] for p in line.points[::spacing]],
+    }
+
+
+def cell_noise(rng, height: int, width: int, cell: int, levels: int) -> np.ndarray:
+    """Bruit en carrés de cell px, valeurs de 0 à levels - 1 (de gros pixels, qui se compressent bien en PNG)"""
+    small = rng.integers(0, levels, size=(height // cell + 1, width // cell + 1), dtype=np.uint8)
+    return np.repeat(np.repeat(small, cell, axis=0), cell, axis=1)[:height, :width]
+
+
+def paint(texture: np.ndarray, mask: np.ndarray, colors: list, noise: np.ndarray) -> None:
+    """Peint les pixels du masque avec les couleurs données, choisies par le bruit"""
+    palette = np.array(colors, dtype=np.uint8)
+    texture[mask] = palette[noise[mask] % len(colors)]
+
+
+def build_texture(circuit: dict, line: Centerline, maps: dict, description: dict) -> np.ndarray:
+    """Image affichée pendant la course (rouge, vert, bleu), dessinée à partir de la grille de terrains"""
+    types, distance = maps["types"], maps["distance"]
+    height, width = types.shape
+    xs = np.arange(width, dtype=np.int32)[None, :]
+    ys = np.arange(height, dtype=np.int32)[:, None]
+    rng = np.random.default_rng(int(circuit["id"][3:]))  # graine fixe : la même image à chaque génération
+    texture = np.zeros((height, width, 3), dtype=np.uint8)
+
+    # Herbe : trois verts en gros pixels, bandes de tonte en diagonale, liseré sombre contre la route
+    grass = types == GRASS
+    mowing = ((xs + ys) // 96 % 2).astype(np.uint8) * 3
+    noise = cell_noise(rng, height, width, 6, 3)
+    paint(texture, grass, [(62, 142, 56), (56, 134, 52), (68, 150, 60), (70, 152, 64), (64, 144, 60), (76, 160, 68)],
+          noise + mowing)
+    texture[grass & (distance <= HALF_ROAD + 5)] = (44, 104, 44)
+
+    # Route : asphalte en gros pixels, lignes blanches sur les bords, pointillés jaunes au milieu
+    road = types == ROAD
+    paint(texture, road, [(60, 60, 66), (56, 56, 62), (64, 64, 70)], cell_noise(rng, height, width, 6, 3))
+    texture[road & (distance > HALF_ROAD - 10) & (distance <= HALF_ROAD - 5)] = (226, 226, 226)
+    dashes = np.zeros(types.shape, dtype=np.uint8)
+    dash, period = 40 // STEP, 100 // STEP
+    for first in range(0, len(line.points) - dash, period):
+        cv2.polylines(dashes, [line.polyline(line.points[first:first + dash])], False, 255, 4, cv2.LINE_8)
+    texture[road & (dashes > 0)] = (232, 196, 64)
+
+    # Vibreurs rouges et blancs, sable, glace striée
+    kerb = types == KERB
+    texture[kerb] = np.array([(204, 40, 36), (240, 240, 240)], dtype=np.uint8)[maps["stripes"][kerb]]
+    sand_colors = [(224, 198, 122), (216, 188, 112), (230, 206, 134)]
+    paint(texture, types == SAND, sand_colors, cell_noise(rng, height, width, 6, 3))
+    ice = types == ICE
+    paint(texture, ice, [(168, 222, 240), (182, 230, 246), (160, 214, 236)], cell_noise(rng, height, width, 12, 3))
+    texture[ice & ((xs - ys) % 46 < 3)] = (236, 250, 255)
+
+    # Murs en briques, cernés d'un trait sombre
+    wall = types == WALL
+    row = ys // 12
+    mortar = (ys % 12 < 2) | ((xs + 12 * (row % 2)) % 24 < 2)
+    texture[wall] = (126, 78, 44)
+    texture[wall & mortar] = (84, 50, 30)
+    inner = cv2.erode(wall.astype(np.uint8), np.ones((5, 5), dtype=np.uint8), borderValue=1) > 0
+    texture[wall & ~inner] = (52, 30, 18)
+
+    # Ligne d'arrivée en damier et marques de la grille de départ
+    finish = description["finish_line"]
+    cells = (xs - finish["x"]) // 17 + (ys - finish["y"]) // 17
+    in_finish = (road & (xs >= finish["x"]) & (xs < finish["x"] + finish["width"])
+                 & (ys >= finish["y"]) & (ys < finish["y"] + finish["height"]))
+    texture[in_finish & (cells % 2 == 0)] = (240, 240, 240)
+    texture[in_finish & (cells % 2 == 1)] = (24, 24, 28)
+    marks = np.zeros(types.shape, dtype=np.uint8)
+    _, _, dx, dy = line.at(0)
+    for start in description["starting_positions"]:
+        front = (start["x"] + dx * 28, start["y"] + dy * 28)  # trait devant le kart, avec deux retours vers l'arrière
+        for side in (-1, 1):
+            corner = (round(front[0] - dy * side * 20), round(front[1] + dx * side * 20))
+            cv2.line(marks, (round(front[0]), round(front[1])), corner, 255, 3)
+            cv2.line(marks, corner, (round(corner[0] - dx * 14), round(corner[1] - dy * 14)), 255, 3)
+    texture[road & (marks > 0)] = (226, 226, 226)
+    return texture
+
+
+def write_png(path: str, rgb: np.ndarray) -> None:
+    """Enregistre une image (rouge, vert, bleu) en PNG, compression maximale"""
+    cv2.imwrite(path, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+
+
+def write_json(path: str, description: dict) -> None:
+    """Écrit le JSON du circuit, une ligne par élément de liste comme dans les circuits existants"""
+    lines = []
+    for key, value in description.items():
+        if key == "centerline" or not isinstance(value, list):
+            lines.append(f"  {json.dumps(key)}: {json.dumps(value)}")
+        else:
+            items = ",\n".join("    " + json.dumps(item) for item in value)
+            lines.append(f"  {json.dumps(key)}: [\n{items}\n  ]")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("{\n" + ",\n".join(lines) + "\n}\n")
+
+
+def check_circuit(circuit: dict, line: Centerline) -> dict:
+    """Relit les fichiers générés et vérifie qu'ils sont jouables (ValueError sinon). Renvoie quelques mesures"""
+    name = circuit["name"]
+    json_path = os.path.join(PATH_TRACKS, f"{circuit['id']}.json")
+    with open(json_path, "r", encoding="utf-8") as f:
+        description = json.load(f)
+    width, height = WINDOW_WIDTH * description["scale"], WINDOW_HEIGHT * description["scale"]
+
+    # Grille : bonne taille, et uniquement les couleurs de la palette
+    layout_path = os.path.join(PATH_TRACKS, f"{name}_layout.png")
+    layout = cv2.cvtColor(cv2.imread(layout_path, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    if layout.shape != (height, width, 3):
+        raise ValueError(f"{name} : la grille fait {layout.shape}, pas {width} x {height}")
+    packed = layout[:, :, 0].astype(np.int32) << 16 | layout[:, :, 1].astype(np.int32) << 8 | layout[:, :, 2]
+    codes = [r << 16 | g << 8 | b for r, g, b in LAYOUT_COLORS]
+    if not set(np.unique(packed).tolist()) <= set(codes):
+        raise ValueError(f"{name} : la grille contient des couleurs hors palette")
+    types = np.zeros(packed.shape, dtype=np.uint8)
+    for terrain, code in enumerate(codes):
+        types[packed == code] = terrain
+
+    def terrain_at(x, y):
+        return int(types[round(y), round(x)])
+
+    # Ligne centrale sur la route (ou la glace), départs et points de réapparition sur la route
+    for x, y in description["centerline"]:
+        if terrain_at(x, y) not in (ROAD, ICE):
+            raise ValueError(f"{name} : la ligne centrale quitte la route en ({x}, {y})")
+    for start in description["starting_positions"]:
+        if terrain_at(start["x"], start["y"]) != ROAD:
+            raise ValueError(f"{name} : départ {start['player_id']} hors de la route")
+    zones = description["checkpoints"] + [description["finish_line"]]
+    for area in zones:
+        if terrain_at(area["respawn_x"], area["respawn_y"]) != ROAD:
+            raise ValueError(f"{name} : point de réapparition hors de la route dans {area}")
+
+    # Aucun objet sur un point de réapparition : un kart qui revient ne doit pas tomber sur un boost ou de l'huile
+    for key in ("item_boxes", "boost_pads", "oil_spills"):
+        for item in description[key]:
+            if terrain_at(item["x"], item["y"]) not in (ROAD, ICE):
+                raise ValueError(f"{name} : objet de {key} hors de la route en ({item['x']}, {item['y']})")
+            for area in zones:
+                if math.hypot(item["x"] - area["respawn_x"], item["y"] - area["respawn_y"]) < 90:
+                    raise ValueError(f"{name} : objet de {key} sur le point de réapparition de {area}")
+
+    # Chaque zone est traversée une seule fois par tour, dans le bon sens, et dans l'ordre de la course
+    xs = np.array([p[0] for p in line.points])
+    ys = np.array([p[1] for p in line.points])
+    first, last = len(line.points), -1  # rangs, sur la ligne centrale, du premier et du dernier point de passage vus
+    for area in zones:
+        inside = ((xs >= area["x"]) & (xs < area["x"] + area["width"])
+                  & (ys >= area["y"]) & (ys < area["y"] + area["height"]))
+        indexes = np.flatnonzero(inside)
+        if len(indexes) == 0 or indexes[-1] - indexes[0] != len(indexes) - 1:
+            raise ValueError(f"{name} : la zone {area} n'est pas traversée exactement une fois")
+        if area is description["finish_line"]:  # juste devant la grille, donc avant le premier point de passage
+            if indexes[0] >= first:
+                raise ValueError(f"{name} : la ligne d'arrivée n'est pas devant la grille de départ")
+        elif indexes[0] <= last:
+            raise ValueError(f"{name} : la zone {area} n'est pas dans l'ordre de la course")
+        else:
+            first, last = min(first, indexes[0]), indexes[0]
+        _, _, dx, dy = line.points[indexes[0]]
+        if heading_angle(dx, dy) != area["angle"]:
+            raise ValueError(f"{name} : mauvais angle de réapparition dans {area}")
+
+    # Deux portions de route différentes ne se touchent pas : MIN_ROAD_GAP d'herbe au moins entre elles
+    coarse = np.array([[p[0], p[1]] for p in line.points[::10]])
+    gaps = np.hypot(coarse[:, None, 0] - coarse[None, :, 0], coarse[:, None, 1] - coarse[None, :, 1])
+    along = np.abs(np.arange(len(coarse))[:, None] - np.arange(len(coarse))[None, :]) * 10 * STEP
+    along = np.minimum(along, line.length - along)
+    closest = float(gaps[along > 2 * DEFAULT_RADIUS].min())
+    if closest < ROAD_WIDTH + MIN_ROAD_GAP:
+        raise ValueError(f"{name} : deux portions de route sont à {closest:.0f} px l'une de l'autre")
+
+    sizes = {}
+    for suffix in ("", "_layout"):
+        path = os.path.join(PATH_TRACKS, f"{name}{suffix}.png")
+        sizes[suffix] = os.path.getsize(path)
+        if sizes[suffix] > MAX_PNG_SIZE:
+            raise ValueError(f"{path} dépasse {MAX_PNG_SIZE} octets")
+    return {"length": line.length, "checkpoints": len(description["checkpoints"]),
+            "closest": closest, "texture": sizes[""], "layout": sizes["_layout"]}
+
+
+def make_circuit(circuit: dict) -> None:
+    """Génère les trois fichiers d'un circuit, puis les vérifie"""
+    width, height = WINDOW_WIDTH * circuit["scale"], WINDOW_HEIGHT * circuit["scale"]
+    line = Centerline(circuit["corners"], circuit.get("radii", {}), circuit["start"])
+    maps = build_layout(circuit, line, width, height)
+    description = build_json(circuit, line, maps)
+    texture = build_texture(circuit, line, maps, description)
+
+    name = circuit["name"]
+    write_png(os.path.join(PATH_TRACKS, f"{name}_layout.png"), np.array(LAYOUT_COLORS, dtype=np.uint8)[maps["types"]])
+    write_png(os.path.join(PATH_TRACKS, f"{name}.png"), texture)
+    write_json(os.path.join(PATH_TRACKS, f"{circuit['id']}.json"), description)
+
+    report = check_circuit(circuit, line)
+    print(f"{circuit['id']} {name} : {width} x {height}, ligne centrale {report['length']} px, "
+          f"{report['checkpoints']} points de passage, portions de route à {report['closest']:.0f} px au plus près, "
+          f"texture {report['texture'] // 1024} Ko, grille {report['layout'] // 1024} Ko")
+
+
+if __name__ == "__main__":
+    for circuit_description in CIRCUITS:
+        make_circuit(circuit_description)
