@@ -5,6 +5,8 @@ Chaque circuit de CIRCUITS est décrit par les coins de son tracé (segments hor
 reliés par des virages arrondis). Les étapes sont séparées pour pouvoir en ajouter : ligne centrale
 (Centerline), grille de terrains (build_layout), texture (build_texture), description JSON (build_json).
 Un pont (clé bridge) ajoute un niveau supérieur : grille et texture du tablier, zones d'accès dans le JSON.
+Les jump pads (clé jump_pads) se posent par rangées, devant un mur (barriers) ou une coupure de vide (void) ;
+un raccourci (shortcuts) est un bout de route droit en plus du tracé. Le script dessine aussi l'image du jump pad.
 """
 import json
 import math
@@ -15,7 +17,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from constants import WINDOW_WIDTH, WINDOW_HEIGHT, PATH_TRACKS  # noqa: E402
+from constants import WINDOW_WIDTH, WINDOW_HEIGHT, PATH_TRACKS, PATH_ITEMS, PIXEL_PER_METER  # noqa: E402
 
 # Terrains, dans l'ordre des identifiants de tools/track_converter.py
 ROAD, GRASS, WALL, ICE, KERB, SAND, VOID = range(7)
@@ -45,6 +47,13 @@ BRIDGE_SPAN = ROAD_WIDTH + 2 * WALL_CLEARANCE  # px de tablier au-dessus de la r
 BRIDGE_RAMP = 150  # longueur de la rampe, de chaque côté de la travée
 PARAPET = 12  # épaisseur des parapets du tablier
 ACCESS_DEPTH = 72  # profondeur des zones d'accès, aux deux bouts du tablier : plus que la plus longue voiture
+BARRIER_WIDTH = 16  # épaisseur d'un mur posé en travers de la route
+PAD_SIZE = 64  # côté d'un boost pad ou d'un jump pad sur la piste
+PAD_ROW = (-60, 0, 60)  # écarts latéraux d'une rangée de pads : elle barre toute la route
+JUMP_AIR_TIME = 2 * 5.0 / 12.0  # s en l'air pour un saut de puissance 1 (JUMP_SPEED et JUMP_GRAVITY du moteur)
+JUMP_SPEEDS = (8, 24)  # m/s : chaque saut est vérifié entre ces deux vitesses de décollage
+JUMP_EARLY = PAD_SIZE // 2 + 31  # px avant le centre du pad où la plus longue voiture le déclenche déjà
+JUMP_PAD_SPRITE = 256  # côté de l'image du jump pad
 
 CIRCUITS = [
     {
@@ -102,6 +111,30 @@ CIRCUITS = [
         "item_boxes": [(0, 0.4439, 1), (0, 0.9), (2, 0.25), (3, 0.5701)],  # avec un niveau : cubes posés sur le pont
         "boost_pads": [(0, 0.2), (4, 0.2)],
         "oil_spills": [(2, 0.75, -35), (4, 0.75, 30)],
+    },
+    {
+        "id": "ID_104",
+        "name": "Grand_Saut",
+        "scale": 2,
+        "laps": 3,
+        # Départ vers le bas, côté gauche ; en haut, le tracé fait un détour (coins 4 à 7) que le raccourci évite
+        "corners": [(250, 170), (250, 1460), (2710, 1460), (2710, 170), (1190, 170), (1190, 650), (730, 650),
+                    (730, 170)],
+        "start": 0.3,
+        "kerbs": [0, 1, 2, 3, 4, 5, 6, 7],
+        "sand": [(2740, 1480, 230, 200), (2740, 150, 220, 190), (230, 1490, 230, 200)],
+        "walls": [[(1400, 1180), (2200, 1180)], [(480, 600), (480, 1050)]],
+        # Bout de route tout droit qui évite le détour, avec sa rangée de jump pads (px depuis le début)
+        "shortcuts": [{"from": (1400, 170), "to": (520, 170), "jump_pads": [396]}],
+        "void": [(1940, 24, 84, 410)],  # rectangles (x, y, largeur, hauteur) : le ravin qui coupe la ligne droite 3
+        # Murs en travers : celui du saut obligatoire rejoint le ravin pour qu'on ne le contourne pas, puis
+        # celui du raccourci, qui descend au milieu de l'îlot du détour
+        "barriers": [[(1044, 1620), (1044, 900), (1982, 900), (1982, 420)], [(960, 24), (960, 500)]],
+        "checkpoints": [(0, 0.8), (1, 0.0123), (1, 0.66), (2, 0.5), (3, 0.0273), (3, 0.873), (7, 0.25)],
+        "item_boxes": [(1, 0.55), (2, 0.3), (5, 0.5)],
+        "boost_rows": [(1, 0.20098)],  # (ligne droite, position) : rangée de trois boost pads, l'élan avant le mur
+        "jump_pads": [(1, 0.26471), (3, 0.4, 1.5)],  # (ligne droite, position[, puissance]) : rangée de trois
+        "oil_spills": [(1, 0.78, -30), (2, 0.7, 30)],
     },
 ]
 
@@ -277,6 +310,8 @@ def build_layout(circuit: dict, line: Centerline, width: int, height: int, bridg
         cv2.polylines(not_line, [line.polyline()], True, 0, 1, cv2.LINE_8)
     else:  # la route du bas s'arrête aux deux bouts du tablier
         cv2.polylines(not_line, [line.polyline(bridge.ground_points(line))], False, 0, 1, cv2.LINE_8)
+    for shortcut in circuit.get("shortcuts", []):
+        cv2.line(not_line, shortcut["from"], shortcut["to"], 0, 1, cv2.LINE_8)
     distance = cv2.distanceTransform(not_line, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
     road = distance <= HALF_ROAD
 
@@ -295,6 +330,11 @@ def build_layout(circuit: dict, line: Centerline, width: int, height: int, bridg
         raise ValueError(f"{circuit['name']} : la route est trop près du bord du monde")
     types[walls | inner_walls] = WALL
     types[road] = ROAD
+    # Obstacles à sauter, posés par-dessus la route : coupures de vide, puis murs en travers
+    for x, y, void_width, void_height in circuit.get("void", []):
+        types[y:y + void_height, x:x + void_width] = VOID
+    for barrier in circuit.get("barriers", []):
+        types[stroke(shape, np.array(barrier, dtype=np.int32).reshape(-1, 1, 2), BARRIER_WIDTH)] = WALL
 
     for index, begin, end in circuit.get("ice", []):
         # Rectangle en travers de la route, entre les deux positions de la ligne droite
@@ -358,6 +398,14 @@ def zone(line: Centerline, maps: dict, s: float, depth: int, level: int = None) 
     return area if level is None else {**area, "level": level}
 
 
+def pad_row(point: tuple) -> list:
+    """Rangée de pads en travers de la route au point (x, y, dx, dy), tournés dans le sens de la course"""
+    x, y, dx, dy = point
+    # Le sprite d'un pad pointe vers le haut de l'écran : on le tourne dans le sens de la course
+    angle = (heading_angle(dx, dy) + 180) % 360
+    return [{"x": round(x - dy * side), "y": round(y + dx * side), "angle": angle} for side in PAD_ROW]
+
+
 def build_json(circuit: dict, line: Centerline, maps: dict, bridge: Bridge = None) -> dict:
     """Description du circuit au format des fichiers ID_xxx.json"""
     x, y, dx, dy = line.at(0)
@@ -393,6 +441,17 @@ def build_json(circuit: dict, line: Centerline, maps: dict, bridge: Bridge = Non
         px, py, pdx, pdy = line.on_straight(index, fraction)
         # Le sprite du boost pointe vers le haut de l'écran : on le tourne dans le sens de la course
         pads.append({"x": round(px), "y": round(py), "angle": (heading_angle(pdx, pdy) + 180) % 360})
+    for index, fraction in circuit.get("boost_rows", []):
+        pads += pad_row(line.on_straight(index, fraction))
+    jump_pads = []
+    for index, fraction, *power in circuit.get("jump_pads", []):
+        jump_pads += [{**pad, **({"power": power[0]} if power else {})}
+                      for pad in pad_row(line.on_straight(index, fraction))]
+    for shortcut in circuit.get("shortcuts", []):
+        (x, y), end = shortcut["from"], shortcut["to"]
+        dx, dy = Centerline.direction(shortcut["from"], end)
+        for distance in shortcut.get("jump_pads", []):
+            jump_pads += pad_row((x + dx * distance, y + dy * distance, dx, dy))
     spills = []
     for index, fraction, side in circuit.get("oil_spills", []):
         px, py, _, _ = line.on_straight(index, fraction, side)
@@ -411,6 +470,8 @@ def build_json(circuit: dict, line: Centerline, maps: dict, bridge: Bridge = Non
         "boost_pads": pads,
         "oil_spills": spills,
     }
+    if jump_pads:
+        description["jump_pads"] = jump_pads
     if bridge is not None:
         description["ramps"] = bridge.ramps()
     description["centerline"] = [[round(p[0]), round(p[1])] for p in line.points[::spacing]]
@@ -454,6 +515,11 @@ def build_texture(circuit: dict, line: Centerline, maps: dict, description: dict
     dash, period = 40 // STEP, 100 // STEP
     for first in range(0, len(line.points) - dash, period):
         cv2.polylines(dashes, [line.polyline(line.points[first:first + dash])], False, 255, 4, cv2.LINE_8)
+    for shortcut in circuit.get("shortcuts", []):
+        (x, y), end = shortcut["from"], shortcut["to"]
+        dx, dy = Centerline.direction(shortcut["from"], end)
+        for first in range(0, abs(end[0] - x) + abs(end[1] - y) - 40, 100):
+            cv2.line(dashes, (x + dx * first, y + dy * first), (x + dx * (first + 40), y + dy * (first + 40)), 255, 4)
     texture[road & (dashes > 0)] = (232, 196, 64)
 
     # Vibreurs rouges et blancs, sable, glace striée
@@ -473,6 +539,14 @@ def build_texture(circuit: dict, line: Centerline, maps: dict, description: dict
     texture[wall & mortar] = (84, 50, 30)
     inner = cv2.erode(wall.astype(np.uint8), np.ones((5, 5), dtype=np.uint8), borderValue=1) > 0
     texture[wall & ~inner] = (52, 30, 18)
+
+    # Vide : fond sombre, plus clair sur quelques pixels le long du bord pour dessiner la falaise
+    void = types == VOID
+    if void.any():
+        depth = cv2.distanceTransform(void.astype(np.uint8), cv2.DIST_L2, 3)
+        texture[void] = (16, 12, 28)
+        texture[void & (depth <= 14)] = (40, 30, 58)
+        texture[void & (depth <= 6)] = (78, 62, 100)
 
     # Ligne d'arrivée en damier et marques de la grille de départ
     finish = description["finish_line"]
@@ -530,6 +604,45 @@ def build_upper_texture(circuit: dict, bridge: Bridge, upper: np.ndarray) -> np.
     shadow = ~deck & (np.abs(along) <= bridge.half)
     texture[shadow, 3] = np.round(140 * strength[shadow])
     return texture
+
+
+def build_jump_pad_sprite() -> np.ndarray:
+    """Image du jump pad (rouge, vert, bleu, transparence) : un tremplin bleu dont les chevrons pointent vers le haut"""
+    size = JUMP_PAD_SPRITE * 4  # dessiné quatre fois plus grand, puis réduit pour lisser les bords
+    image = np.zeros((size, size, 4), dtype=np.uint8)
+
+    def plate(margin: float, radius: float, color: tuple) -> np.ndarray:
+        """Peint un carré aux coins arrondis (marge et rayon en fractions du côté) et renvoie son masque"""
+        m, r = round(margin * size), round(radius * size)
+        mask = np.zeros((size, size), dtype=np.uint8)
+        cv2.rectangle(mask, (m + r, m), (size - m - r, size - m), 255, -1)
+        cv2.rectangle(mask, (m, m + r), (size - m, size - m - r), 255, -1)
+        for cx in (m + r, size - m - r):
+            for cy in (m + r, size - m - r):
+                cv2.circle(mask, (cx, cy), r, 255, -1)
+        image[mask > 0] = color + (255,)
+        return mask > 0
+
+    plate(0.02, 0.12, (34, 36, 58))  # cadre sombre, comme celui du boost pad
+    plate(0.06, 0.09, (96, 104, 142))
+    inside = plate(0.09, 0.07, (0, 0, 0))
+    # Dégradé du bas (bleu profond) vers le haut (bleu clair) : le tremplin monte vers sa sortie
+    ramp = np.linspace(1, 0, size)[:, None, None]
+    colors = ramp * np.array((86, 214, 255)) + (1 - ramp) * np.array((22, 62, 186))
+    image[:, :, :3][inside] = np.broadcast_to(colors, (size, size, 3))[inside].astype(np.uint8)
+    # Bande de danger rayée au bord de sortie
+    ys, xs = np.mgrid[0:size, 0:size]
+    lip = inside & (ys < 0.22 * size)
+    image[:, :, :3][lip] = (40, 40, 56)
+    image[:, :, :3][lip & ((xs + ys) // round(0.07 * size) % 2 == 0)] = (250, 212, 48)
+    # Deux chevrons clairs cernés de bleu sombre
+    for top in (0.30, 0.56):
+        points = [(0.5, top), (0.84, top + 0.2), (0.84, top + 0.34), (0.5, top + 0.14), (0.16, top + 0.34),
+                  (0.16, top + 0.2)]
+        chevron = np.array([[round(px * size), round(py * size)] for px, py in points], dtype=np.int32)
+        cv2.fillPoly(image, [chevron], (255, 246, 176, 255))
+        cv2.polylines(image, [chevron], True, (14, 34, 110, 255), round(0.022 * size), cv2.LINE_AA)
+    return cv2.resize(image, (JUMP_PAD_SPRITE, JUMP_PAD_SPRITE), interpolation=cv2.INTER_AREA)
 
 
 def write_png(path: str, rgb: np.ndarray) -> None:
@@ -617,6 +730,49 @@ def check_bridge(name: str, description: dict, types: np.ndarray, upper: np.ndar
         raise ValueError(f"{name} : une zone d'accès est joignable par en dessous")
 
 
+def jump_range(pad: dict) -> tuple:
+    """Distances au centre du pad (px) de l'atterrissage le plus court et du plus long, sur la plage de vitesses"""
+    reach_per_speed = JUMP_AIR_TIME * pad.get("power", 1) * PIXEL_PER_METER  # px en l'air par m/s
+    return (-JUMP_EARLY + JUMP_SPEEDS[0] * reach_per_speed, PAD_SIZE // 2 + JUMP_SPEEDS[1] * reach_per_speed)
+
+
+def flown_over(description: dict, x: float, y: float) -> bool:
+    """Vrai si un kart survole forcément le point : devant un pad, avant son atterrissage le plus court"""
+    for pad in description.get("jump_pads", []):
+        dx, dy = math.sin(math.radians(pad["angle"] + 180)), math.cos(math.radians(pad["angle"] + 180))
+        ahead = (x - pad["x"]) * dx + (y - pad["y"]) * dy
+        aside = (x - pad["x"]) * dy - (y - pad["y"]) * dx
+        if 0 <= ahead <= jump_range(pad)[0] and abs(aside) <= PAD_SIZE // 2:
+            return True
+    return False
+
+
+def check_jumps(name: str, description: dict, types: np.ndarray) -> list:
+    """Vérifie chaque jump pad sur toute la plage de vitesses, tout droit et un peu de travers (ValueError sinon).
+    Renvoie par pad : distance du pad à la fin de l'obstacle, atterrissage le plus court, le plus long (px)"""
+    height, width = types.shape
+    report = []
+    for pad in description.get("jump_pads", []):
+        heading = pad["angle"] + 180
+        near, far = jump_range(pad)
+        for skew in (0, -5, 5):
+            dx, dy = math.sin(math.radians(heading + skew)), math.cos(math.radians(heading + skew))
+            path = []  # terrain sous le kart, px par px, du pad à l'atterrissage le plus long
+            for t in range(math.ceil(far) + 1):
+                x, y = round(pad["x"] + dx * t), round(pad["y"] + dy * t)
+                path.append(int(types[y, x]) if 0 <= x < width and 0 <= y < height else WALL)
+            obstacle = [t for t, terrain in enumerate(path) if terrain in (WALL, VOID)]
+            if not obstacle:
+                raise ValueError(f"{name} : pas d'obstacle derrière le jump pad {pad}")
+            if obstacle[-1] >= near:
+                raise ValueError(f"{name} : à {JUMP_SPEEDS[0]} m/s, le saut de {pad} retombe dans l'obstacle")
+            if skew == 0:
+                if any(terrain not in (ROAD, ICE) for terrain in path[math.floor(near):]):
+                    raise ValueError(f"{name} : le saut de {pad} ne retombe pas toujours sur la route")
+                report.append((obstacle[-1], round(near), round(far)))
+    return report
+
+
 def check_circuit(circuit: dict, line: Centerline) -> dict:
     """Relit les fichiers générés et vérifie qu'ils sont jouables (ValueError sinon). Renvoie quelques mesures"""
     name = circuit["name"]
@@ -644,7 +800,7 @@ def check_circuit(circuit: dict, line: Centerline) -> dict:
 
     # Ligne centrale sur la route (ou la glace), départs et points de réapparition sur la route
     for (x, y), level in zip(description["centerline"], levels[::CENTERLINE_SPACING // STEP]):
-        if terrain_at(x, y, level) not in (ROAD, ICE):
+        if terrain_at(x, y, level) not in (ROAD, ICE) and not flown_over(description, x, y):
             raise ValueError(f"{name} : la ligne centrale quitte la route en ({x}, {y})")
     for start in description["starting_positions"]:
         if terrain_at(start["x"], start["y"]) != ROAD:
@@ -655,8 +811,8 @@ def check_circuit(circuit: dict, line: Centerline) -> dict:
             raise ValueError(f"{name} : point de réapparition hors de la route dans {area}")
 
     # Aucun objet sur un point de réapparition : un kart qui revient ne doit pas tomber sur un boost ou de l'huile
-    for key in ("item_boxes", "boost_pads", "oil_spills"):
-        for item in description[key]:
+    for key in ("item_boxes", "boost_pads", "oil_spills", "jump_pads"):
+        for item in description.get(key, []):
             if terrain_at(item["x"], item["y"], item.get("level", 0)) not in (ROAD, ICE):
                 raise ValueError(f"{name} : objet de {key} hors de la route en ({item['x']}, {item['y']})")
             for area in zones:
@@ -668,6 +824,9 @@ def check_circuit(circuit: dict, line: Centerline) -> dict:
     xs = np.array([p[0] for p in line.points])
     ys = np.array([p[1] for p in line.points])
     first, last = len(line.points), -1  # rangs, sur la ligne centrale, du premier et du dernier point de passage vus
+    skipped = []  # rangs entre lesquels un raccourci quitte puis rejoint la ligne centrale
+    for shortcut in circuit.get("shortcuts", []):
+        skipped.append(sorted(int(np.argmin(np.hypot(xs - x, ys - y))) for x, y in (shortcut["from"], shortcut["to"])))
     for area in zones:
         inside = ((xs >= area["x"]) & (xs < area["x"] + area["width"])
                   & (ys >= area["y"]) & (ys < area["y"] + area["height"]))
@@ -686,6 +845,8 @@ def check_circuit(circuit: dict, line: Centerline) -> dict:
         _, _, dx, dy = line.points[indexes[0]]
         if heading_angle(dx, dy) != area["angle"]:
             raise ValueError(f"{name} : mauvais angle de réapparition dans {area}")
+        if any(begin < indexes[0] < end for begin, end in skipped):
+            raise ValueError(f"{name} : le raccourci fait manquer la zone {area}")
 
     # Deux portions de route différentes ne se touchent pas : MIN_ROAD_GAP d'herbe au moins entre elles
     coarse = np.array([[p[0], p[1]] for p in line.points[::10]])
@@ -708,6 +869,7 @@ def check_circuit(circuit: dict, line: Centerline) -> dict:
         if image.shape != (height, width, 4) or (image[:, :, 3][upper != NO_DECK] != 255).any():
             raise ValueError(f"{name} : la texture du haut ne couvre pas le tablier")
     return {"length": line.length, "checkpoints": len(description["checkpoints"]),
+            "jumps": check_jumps(name, description, types),
             "closest": closest, "texture": sizes[""], "layout": sizes["_layout"],
             "upper": sizes.get("_haut", 0) + sizes.get("_layout_haut", 0), "climbs": int((np.diff(levels) == 1).sum())}
 
@@ -737,8 +899,11 @@ def make_circuit(circuit: dict) -> None:
           f"{report['checkpoints']} points de passage, portions de route à {report['closest']:.0f} px au plus près, "
           f"texture {report['texture'] // 1024} Ko, grille {report['layout'] // 1024} Ko"
           + (f", niveau du haut {report['upper'] // 1024} Ko, {report['climbs']} montée par tour" if bridge else ""))
+    for end, near, far in report["jumps"][::len(PAD_ROW)]:
+        print(f"  saut : obstacle fini à {end} px du pad, atterrissage entre {near} et {far} px")
 
 
 if __name__ == "__main__":
     for circuit_description in CIRCUITS:
         make_circuit(circuit_description)
+    write_png(str(PATH_ITEMS / "sprite_jump_pad.png"), build_jump_pad_sprite())
