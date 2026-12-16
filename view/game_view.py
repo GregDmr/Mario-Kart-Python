@@ -23,10 +23,12 @@ from constants import (
 from model.game_model import GameModel
 from model.menu import Menu
 from tools.best_times import format_time
+from view.camera import Camera
 
 MAX_VISIBLE_OPTIONS = 6  # Au-delà, la liste défile
 ITEM_HUD_SIZE = 100  # Côté du cadre d'objet du HUD (px)
 ITEM_HUD_MARGIN = 20  # Écart entre le cadre d'objet et le bord de l'écran (px)
+WORLD_LEVEL_STEP = 0.75  # Rapport de taille entre deux copies réduites successives de la texture du circuit
 
 HINTS = {  # Rappel des touches propre à chaque écran
     GameState.MENU: "↑ ↓ : choisir    Entrée : valider    Echap : quitter    T : introduction",
@@ -82,6 +84,14 @@ class GameView:
         self.intro_finished = (
             False  # Vrai quand la vidéo d'introduction a été lue jusqu'au bout
         )
+        self.camera = Camera()  # Cadre la course : tout ce qui est dans le monde est dessiné à travers elle
+        self.world_texture = None  # Texture du circuit dont les copies réduites sont prêtes
+        self.world_levels: list[
+            tuple[float, pygame.Surface]
+        ] = []  # (échelle, copie de la texture), de la plus grande à la plus petite
+        self.scaled_images: dict[
+            tuple, tuple
+        ] = {}  # Images d'objets déjà mises à la taille du zoom
 
     def draw(self, model: GameModel) -> None:
         """Dessine l'écran qui correspond à l'état du jeu"""
@@ -431,42 +441,45 @@ class GameView:
     def _draw_racing(self, model: GameModel) -> None:
         """Dessine la course : circuit, objets, traces de pneus, karts et HUD"""
 
-        self.screen.blit(model.circuit_texture_render, (0, 0))
+        self.camera.update(model)
+        view = self.camera.view_rect()  # seul ce qui touche cette zone du monde est dessiné
+        self._draw_world_texture(model.circuit_texture_render)
 
         if DEBUG:
             self._draw_checkpoints(model.circuit)
 
         # Objets dessinés avant les karts, pour que les karts passent dessus
         for item in model.items:
-            item.draw(self.screen)
+            if view.colliderect(item.rect):
+                self._draw_item(item)
 
         # Traces de pneus avant les karts, pour qu'elles restent sous les roues
+        mark_size = max(1, round(3 * self.camera.zoom))  # la trace fait 3 px dans le monde
         for player in model.players:
             for tire_mark in player.car.tire_mark_list:
-                sprite, rect = tire_mark.mark_sprite()
-                # La trace s'efface en vieillissant
-                alpha = 255 * tire_mark.lifespan // tire_mark.lifespan_init
-                sprite.set_alpha(alpha)
-                self.screen.blit(sprite, rect)
+                if view.colliderect(tire_mark.rect):
+                    sprite, rect = tire_mark.mark_sprite()
+                    if mark_size != sprite.get_width():
+                        sprite = pygame.transform.scale(sprite, (mark_size, mark_size))
+                    # La trace s'efface en vieillissant
+                    alpha = 255 * tire_mark.lifespan // tire_mark.lifespan_init
+                    sprite.set_alpha(alpha)
+                    self.screen.blit(sprite, sprite.get_rect(center=self.camera.to_screen(*rect.center)))
                 # En pause, les traces ne vieillissent pas
                 if model.state == GameState.RACING:
                     tire_mark.lifespan_decount()
 
         # Fantôme du contre-la-montre, transparent et sous les karts
         if model.ghost is not None and model.ghost.visible:
-            surf, rect = model.ghost.car.get_rotated_sprite()
-            surf.set_alpha(GHOST_ALPHA)
-            self.screen.blit(surf, rect)
+            self._draw_car(model.ghost.car, GHOST_ALPHA, view)
 
         # Affichage des karts
         for player in model.players:
-            surf, rect = player.car.get_rotated_sprite()
             # Fondu quand le kart retourne au point de passage
-            surf.set_alpha(self._kart_alpha(player))
-            self.screen.blit(surf, rect)
+            self._draw_car(player.car, self._kart_alpha(player), view)
             if DEBUG:
                 # Rectangle de collision du kart
-                pygame.draw.rect(self.screen, (255, 0, 0), player.car.get_rect(), 1)
+                pygame.draw.rect(self.screen, (255, 0, 0), self._screen_rect(player.car.get_rect()), 1)
                 # Vitesse, angle et braquage, une ligne par joueur
                 surf_texte = player.car.debug_variables(self.font)
                 self.screen.blit(surf_texte, (10, 10 + 30 * player.index))
@@ -489,8 +502,91 @@ class GameView:
             self._draw_race_hud(model)
         self._draw_countdown(model)
 
+    def _world_levels_for(self, texture: pygame.Surface) -> list[tuple[float, pygame.Surface]]:
+        """Copies opaques de la texture du circuit, de plus en plus petites, pour dézoomer sans réduire toute l'image à chaque fois"""
+        if texture is not self.world_texture:  # nouveau circuit : copies calculées une seule fois
+            self.world_texture = texture
+            width, height = texture.get_size()
+            full = texture.convert()  # sans transparence : se dessine plus vite
+            self.world_levels = [(1.0, full)]
+            # La plus petite copie montre le monde entier dans la fenêtre
+            min_scale = max(WINDOW_WIDTH / width, WINDOW_HEIGHT / height)
+            scale = 1.0
+            while scale > min_scale + 0.001:
+                scale = max(scale * WORLD_LEVEL_STEP, min_scale)
+                size = (round(width * scale), round(height * scale))
+                self.world_levels.append((size[0] / width, pygame.transform.smoothscale(full, size)))
+        return self.world_levels
+
+    def _draw_world_texture(self, texture: pygame.Surface) -> None:
+        """Dessine la partie du circuit vue par la caméra, à son zoom"""
+        zoom = self.camera.zoom
+        # Plus petite copie encore assez détaillée pour ce zoom
+        scale, level = self._world_levels_for(texture)[0]
+        for level_scale, level_surface in self.world_levels:
+            if level_scale >= zoom - 0.001:
+                scale, level = level_scale, level_surface
+        ratio = zoom / scale  # agrandissement qui reste à appliquer à la copie
+        left = (self.camera.x - WINDOW_WIDTH / (2 * zoom)) * scale
+        top = (self.camera.y - WINDOW_HEIGHT / (2 * zoom)) * scale
+
+        if abs(ratio - 1) < 0.001:  # copie déjà à la bonne taille : simple découpe
+            area = pygame.Rect(round(left), round(top), WINDOW_WIDTH, WINDOW_HEIGHT)
+            self.screen.blit(level, (0, 0), area.clamp(level.get_rect()))
+            return
+        # Zone de la copie qui couvre l'écran, arrondie au pixel vers l'extérieur
+        area = pygame.Rect(int(left), int(top), int(WINDOW_WIDTH / ratio) + 2, int(WINDOW_HEIGHT / ratio) + 2)
+        area = area.clamp(level.get_rect()).clip(level.get_rect())  # au bord du monde, la zone est ramenée dans la copie
+        size = (round(area.width * ratio), round(area.height * ratio))
+        if ratio > 1:  # zoom avant : lissé, sinon les pixels grossis scintillent quand la vue bouge
+            part = pygame.transform.smoothscale(level.subsurface(area), size)
+        else:
+            part = pygame.transform.scale(level.subsurface(area), size)
+        self.screen.blit(part, (round((area.left - left) * ratio), round((area.top - top) * ratio)))
+
+    def _blit_world(self, image: pygame.Surface, center: tuple, alpha: int = 255) -> None:
+        """Dessine une image dont le centre est au point donné du monde, mise à la taille du zoom"""
+        zoom = self.camera.zoom
+        if zoom != 1:
+            size = (max(1, round(image.get_width() * zoom)), max(1, round(image.get_height() * zoom)))
+            image = pygame.transform.smoothscale(image, size)
+        image.set_alpha(alpha)
+        self.screen.blit(image, image.get_rect(center=self.camera.to_screen(*center)))
+
+    def _draw_car(self, car, alpha: int, view: pygame.Rect) -> None:
+        """Dessine un kart (ou le fantôme) avec l'opacité donnée, s'il est dans la zone visible"""
+        if not view.inflate(200, 200).collidepoint(car.x, car.y):  # marge : le sprite dépasse du centre du kart
+            return
+        surf, rect = car.get_rotated_sprite()
+        self._blit_world(surf, rect.center, alpha)
+
+    def _draw_item(self, item) -> None:
+        """Dessine un objet de la piste, centré sur sa zone de contact, s'il est actif"""
+        if not getattr(item, "is_active", True):  # un objet reçu du réseau (DroppedItem) est toujours actif
+            return
+        image = item.image
+        zoom = self.camera.zoom
+        if zoom != 1:  # les images des objets ne changent pas : la version réduite ou agrandie est gardée
+            size = (max(1, round(image.get_width() * zoom)), max(1, round(image.get_height() * zoom)))
+            key = (id(image), size)
+            if key not in self.scaled_images or self.scaled_images[key][0] is not image:
+                if len(self.scaled_images) > 2000:
+                    self.scaled_images.clear()
+                self.scaled_images[key] = (image, pygame.transform.smoothscale(image, size))
+            image = self.scaled_images[key][1]
+        self.screen.blit(image, image.get_rect(center=self.camera.to_screen(*item.rect.center)))
+        if DEBUG:
+            # Zone de contact de l'objet
+            pygame.draw.rect(self.screen, (255, 0, 0), self._screen_rect(item.rect), 1)
+
+    def _screen_rect(self, rect: pygame.Rect) -> pygame.Rect:
+        """Rectangle à l'écran d'un rectangle du monde"""
+        left, top = self.camera.to_screen(rect.left, rect.top)
+        right, bottom = self.camera.to_screen(rect.right, rect.bottom)
+        return pygame.Rect(left, top, right - left, bottom - top)
+
     def _draw_countdown(self, model: GameModel) -> None:
-        """Décompte du départ au centre de l'écran : 3, 2, 1, puis « GO » pendant la première seconde de course"""
+        """Décompte du départ en haut de l'écran : 3, 2, 1, puis « GO » pendant la première seconde de course"""
         if model.countdown > 0:
             # 3 pendant la première seconde, puis 2, puis 1
             name = f"hud/depart_{(model.countdown + FPS - 1) // FPS}.png"
@@ -500,7 +596,7 @@ class GameView:
             return
         image = self._image(name)
         self.screen.blit(
-            image, image.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2))
+            image, image.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT // 4))  # au-dessus du centre, où la caméra place les karts
         )
 
     def _draw_checkpoints(self, circuit) -> None:
@@ -510,12 +606,13 @@ class GameView:
         ]
         zones.append(("arrivée", circuit.finish_line, (255, 255, 255)))
         for label, zone, color in zones:
-            pygame.draw.rect(self.screen, color, zone.rect, 2)
+            rect = self._screen_rect(zone.rect)
+            pygame.draw.rect(self.screen, color, rect, 2)
             x, y, _ = zone.respawn_position()
-            pygame.draw.circle(self.screen, color, (x, y), 5)
+            pygame.draw.circle(self.screen, color, self.camera.to_screen(x, y), 5)
             self.screen.blit(
                 self.hint_font.render(label, True, color),
-                (zone.rect.right + 4, zone.rect.top),
+                (rect.right + 4, rect.top),
             )
 
     def _kart_alpha(self, player) -> int:

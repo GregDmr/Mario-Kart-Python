@@ -66,6 +66,14 @@ TIME_TRIAL_LAPS = 3  # tours d'un contre-la-montre
 TIME_TRIAL_COUNTDOWN = FPS  # décompte du départ en contre-la-montre : 1 seconde
 GHOST_ALPHA = 110  # opacité du fantôme du contre-la-montre (0 : invisible, 255 : opaque)
 
+# Caméra de la course
+CAMERA_MAX_ZOOM = 1.5  # zoom le plus fort (px écran par px monde), quand les karts suivis sont groupés
+CAMERA_MARGIN = 220  # px du monde gardés visibles autour des karts suivis
+CAMERA_SMOOTHING = 0.08  # part de l'écart à la cible rattrapée à chaque image (1 : sans lissage)
+CAMERA_LOOKAHEAD = 0.3  # s, un seul kart suivi : la vue est décalée vers l'endroit où il sera dans ce délai
+CAMERA_SPEED_ZOOM = 0.2  # un seul kart suivi : part du zoom perdue à pleine vitesse (recul)
+CAMERA_SPEED_REF = 400  # px/s, vitesse à laquelle le recul est complet
+
 
 class GameState:
     """États possibles du jeu, un par écran"""

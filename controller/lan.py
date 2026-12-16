@@ -235,13 +235,15 @@ class LanHost:
         cars = [self.model.chosen_cars[0]] + [guest.car for guest in self.guests]
         self.model.chosen_cars[:len(cars)] = cars
         self.model.player_count = len(cars)
-        for guest in self.guests:
+        self.model.local_player = 0
+        for index, guest in enumerate(self.guests, start=1):
             guest.ready = False
             guest.inputs = dict(NO_INPUTS)
             guest.connection.send({
                 "type": "start",
                 "track": os.path.basename(self.model.pending_track),
                 "cars": cars,
+                "index": index,  # numéro du joueur de cette machine, suivi par sa caméra
             })
         self.model.load_circuit(self.model.pending_track)
         self.model.change_state(GameState.RACING)
@@ -321,11 +323,14 @@ class LanClient:
             and 2 <= len(cars) <= c.LAN_MAX_PLAYERS
             and all(car in c.SELECTABLE_CARS for car in cars)
         )
-        if not track.endswith(".json") or not os.path.exists(track) or not valid_cars:
+        index = message["index"]
+        valid_index = isinstance(index, int) and valid_cars and 1 <= index < len(cars)
+        if not track.endswith(".json") or not os.path.exists(track) or not valid_index:
             self.connection.close()
             return
         self.model.chosen_cars[:len(cars)] = cars
         self.model.player_count = len(cars)
+        self.model.local_player = index
         self.model.time_trial_mode = False
         self.model.pending_track = track
         self.model.change_state(GameState.LOADING)

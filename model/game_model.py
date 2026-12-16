@@ -34,6 +34,7 @@ class GameModel:
         self.time_trial: TimeTrial | None = None  #Chronomètre de l'essai en cours, None hors contre-la-montre
         self.ghost: Ghost | None = None  #Fantôme de la meilleure course du circuit, None s'il n'y en a pas ou hors contre-la-montre
         self.lan_role: str | None = None  #"host" ou "client" en réseau local, None sinon
+        self.local_player: int | None = None  #Joueur de cette machine en réseau local (suivi par la caméra), None en jeu local
         self.audio_controller = AudioController(self)
 
         # Un menu par état qui en a un
@@ -87,6 +88,7 @@ class GameModel:
         if new_state in (GameState.MENU, GameState.LAN):
             self.lan_role = None
             self.player_count = 2
+            self.local_player = None
 
         #Le choix commence par le joueur 1, sauf pour un joueur qui rejoint une partie en réseau et choisit sur sa machine
         if new_state == GameState.CAR_SELECT:
