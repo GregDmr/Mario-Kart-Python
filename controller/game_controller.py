@@ -89,7 +89,7 @@ class GameController:
             self.model.change_state(c.GameState.INTRO)
             return
 
-        # Joueur 2 en réseau : la course tourne chez l'hôte, même la pause et l'écran de fin
+        # Joueur qui a rejoint une partie en réseau : la course tourne chez l'hôte, même la pause et l'écran de fin
         if self.lan is not None and self.lan.role == "client" and self.model.state in RACE_STATES:
             self.handle_client_race_key(key)
             return
@@ -113,7 +113,7 @@ class GameController:
         if self.model.state == c.GameState.LOADING:  # Un circuit vient d'être choisi
             self.render()  # On affiche l'écran de chargement avant de charger, sinon il n'apparaîtrait jamais
             if self.lan is not None:
-                self.lan.start_race()  # le joueur 2 charge le même circuit en même temps
+                self.lan.start_race()  # les autres joueurs chargent le même circuit en même temps
             else:
                 self.model.start_race()
 
@@ -169,12 +169,12 @@ class GameController:
             self.open_host()
         if self.lan is not None:
             self.update_lan()
-        # Le joueur 2 en réseau ne calcule rien : il dessine l'état envoyé par l'hôte
+        # Un joueur qui a rejoint une partie en réseau ne calcule rien : il dessine l'état envoyé par l'hôte
         if self.lan is not None and self.lan.role == "client":
             return
 
-        # Hors course rien ne bouge ; en réseau, la course attend que le joueur 2 ait chargé le circuit
-        if self.model.state == c.GameState.RACING and (self.lan is None or self.lan.client_ready):
+        # Hors course rien ne bouge ; en réseau, la course attend que les autres joueurs aient chargé le circuit
+        if self.model.state == c.GameState.RACING and (self.lan is None or self.lan.clients_ready):
             for player, player_input in zip(self.model.players, self.race_inputs()):
                 if (
                     player.is_respawning()
@@ -186,12 +186,12 @@ class GameController:
             self.model.update(self.audio_handler)  # Mise à jour du modèle
 
         if self.lan is not None:
-            self.lan.send_state()  # Etat de la course pour le joueur 2
+            self.lan.send_state()  # Etat de la course pour les autres joueurs
 
     def race_inputs(self) -> list[dict]:
-        """Touches maintenues de chaque joueur ; en réseau, le joueur 2 joue sur l'autre machine"""
+        """Touches maintenues de chaque joueur ; en réseau, les joueurs 2 à 4 jouent sur d'autres machines"""
         if self.lan is not None:
-            return [self.local_inputs(), self.lan.remote_inputs]
+            return [self.local_inputs()] + self.lan.remote_inputs()
         return [handler.get_inputs() for handler in self.input_handlers]
 
     def local_inputs(self) -> dict:
@@ -212,16 +212,16 @@ class GameController:
         if action == "use_item":
             self.model.use_item(index, self.audio_handler)
         elif action == "klaxon":
-            self.audio_handler.play_sound(f"horn{index + 1}")
+            self.audio_handler.play_sound(f"horn{index % 3 + 1}")  # trois klaxons : le joueur 4 a celui du joueur 1
         else:
             self.model.respawn(index, self.audio_handler)
 
     def handle_client_race_key(self, key: int) -> None:
-        """Touches du joueur 2 en réseau pendant la course : envoyées à l'hôte, sauf pour quitter l'écran de fin"""
+        """Touches d'un joueur qui a rejoint une partie en réseau, pendant la course : envoyées à l'hôte, sauf pour quitter l'écran de fin"""
         if self.model.state == c.GameState.RESULTS:
             if key in (pygame.K_RETURN, pygame.K_ESCAPE):
                 self.model.change_state(c.GameState.MENU)  # la connexion est fermée à l'image suivante
-        elif key == pygame.K_ESCAPE:  # met en pause ou reprend, pour les deux joueurs
+        elif key == pygame.K_ESCAPE:  # met en pause ou reprend, pour tous les joueurs
             self.lan.send({"type": "pause"})
         elif self.model.state == c.GameState.RACING:
             found = self.race_action(key)
@@ -229,16 +229,17 @@ class GameController:
                 self.lan.send({"type": "action", "action": found[1]})
 
     def open_host(self) -> None:
-        """Ouvre la partie et affiche l'adresse que le joueur 2 doit taper"""
+        """Ouvre la partie et affiche le salon, avec l'adresse que les autres joueurs doivent taper"""
         try:
             self.lan = LanHost(self)
         except OSError:
             self.model.change_state(c.GameState.LAN)
             self.model.menus[c.GameState.LAN].message = f"Le port {c.LAN_PORT} est déjà utilisé"
             return
-        self.model.menus[c.GameState.LAN_HOST].message = (
-            f"Adresse de cet ordinateur : {local_ip()}\nEn attente du joueur 2..."
-        )
+        lobby = self.model.menus[c.GameState.LAN_HOST]
+        lobby.address = local_ip()
+        lobby.selected = 0
+        lobby.set_players(1)
 
     def join_host(self) -> None:
         """Se connecte à l'adresse tapée ; en cas d'échec, revient à la saisie avec un message"""

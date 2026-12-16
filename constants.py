@@ -81,12 +81,13 @@ class GameState:
     RESULTS = "results"
     QUIT = "quit"
     LAN = "lan"  # réseau local : héberger ou rejoindre une partie
-    LAN_HOST = "lan_host"  # l'hôte attend le joueur 2
-    LAN_JOIN = "lan_join"  # le joueur 2 tape l'adresse IP de l'hôte
-    LAN_WAIT = "lan_wait"  # le joueur 2 est connecté et attend que l'hôte lance la course
+    LAN_HOST = "lan_host"  # salon de l'hôte : il attend les autres joueurs puis lance la partie
+    LAN_JOIN = "lan_join"  # un joueur tape l'adresse IP de l'hôte
+    LAN_WAIT = "lan_wait"  # le joueur est connecté et attend que l'hôte lance la course
 
 
 LAN_PORT = 50555  # port TCP des parties en réseau local
+LAN_MAX_PLAYERS = 4  # joueurs d'une partie en réseau local, hôte compris (2 au minimum)
 
 
 # --- Couleurs UI ---

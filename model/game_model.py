@@ -6,11 +6,12 @@ from model.road_tile import RoadTile
 from model.time_trial import TimeTrial
 from model.ghost import Ghost
 from tools.best_times import load_ghost
-from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMenu, KeybindsMenu, LanMenu, LanWaitMenu, JoinMenu, texture_path
+from model.menu import Menu, MainMenu, TrackMenu, CarMenu, PauseMenu, ResultsMenu, KeybindsMenu, LanMenu, LanHostMenu, LanWaitMenu, JoinMenu, texture_path
 from pygame.image import load
 from pygame.transform import scale
 from model.item import Bobomb, ItemBox, Mushroom
 import math
+from itertools import combinations
 from controller.audio_controller import AudioController
 from typing import Optional
 
@@ -26,7 +27,8 @@ class GameModel:
         self.keybinds = [{action: list(keys) for action, keys in player_keys.items()} for player_keys in DEFAULT_KEYBINDS]
         self.items = [] # Liste des items présents sur la piste
         self.pending_track: str | None = None  #Circuit choisi, chargé pendant l'écran de chargement
-        self.chosen_cars: list[int] = [1, 3]  #Indice de la voiture de chaque joueur (listes de constants.py)
+        self.chosen_cars: list[int] = [1, 3, 2, 4]  #Indice de la voiture de chaque joueur (listes de constants.py)
+        self.player_count: int = 2  #Joueurs d'une course : 2 sur un clavier, 2 à 4 en réseau local
         self.countdown: int = 0  #images restantes avant le départ ; négatif tant que le « GO » reste affiché
         self.time_trial_mode: bool = False  #Vrai si le prochain circuit se court en contre-la-montre (1 joueur)
         self.time_trial: TimeTrial | None = None  #Chronomètre de l'essai en cours, None hors contre-la-montre
@@ -43,7 +45,7 @@ class GameModel:
             GameState.PAUSE: PauseMenu(self),
             GameState.RESULTS: ResultsMenu(self),
             GameState.LAN: LanMenu(self),
-            GameState.LAN_HOST: LanWaitMenu(self, "Héberger une partie"),
+            GameState.LAN_HOST: LanHostMenu(self),
             GameState.LAN_JOIN: JoinMenu(self),
             GameState.LAN_WAIT: LanWaitMenu(self, "Rejoindre une partie"),
         }
@@ -84,8 +86,9 @@ class GameModel:
         # Retour au menu principal ou au menu réseau : on n'est plus ni hôte ni client
         if new_state in (GameState.MENU, GameState.LAN):
             self.lan_role = None
+            self.player_count = 2
 
-        #Le choix commence par le joueur 1, sauf pour le joueur 2 d'une partie en réseau qui choisit sur sa machine
+        #Le choix commence par le joueur 1, sauf pour un joueur qui rejoint une partie en réseau et choisit sur sa machine
         if new_state == GameState.CAR_SELECT:
             self.menus[GameState.CAR_SELECT].set_player(1 if self.lan_role == "client" else 0)
             self.audio_controller.play_sound("select_player")
@@ -164,7 +167,7 @@ class GameModel:
         self.cars.clear()
 
         # On parcourt les positions définies dans la configuration du circuit (une seule en contre-la-montre)
-        positions = self.circuit.starting_positions
+        positions = self.circuit.starting_positions[:self.player_count]
         if self.time_trial_mode:
             positions = positions[:1]
         for index, spawn in enumerate(positions):
@@ -172,7 +175,6 @@ class GameModel:
             y = spawn["y"]
             angle = spawn.get("angle", 90)
             selected_car_index = self.chosen_cars[index]
-            self.colision_dist = 0
 
             # Instanciation de la voiture et du joueur associés
             car = Car(self.circuit, x, y, selected_car_index, angle)
@@ -186,9 +188,6 @@ class GameModel:
 
             self.cars.append(car)
             self.players.append(player)
-            
-            for player in self.players :
-                self.colision_dist += player.car.colision_radius
 
     def compute_distance(self, list_carpos: list) -> float | None:
         """Distance entre les deux voitures, None s'il n'y a pas exactement deux positions"""
@@ -225,8 +224,7 @@ class GameModel:
                 self.ghost.update(self.time_trial.frames)
 
         # Mise à jour de la position de la voiture et de ses propriétés internes
-        list_carpos = []
-        list_carpos.clear()
+        on_track = []  #joueurs présents sur la piste, pour les collisions entre voitures
 
         for player in self.players:
             # Player en train de respawn
@@ -236,7 +234,7 @@ class GameModel:
 
             # Mise à jour position
             player.car.update_position()
-            list_carpos.append((player.car.x,player.car.y))
+            on_track.append(player)
 
             # Chute dans le vide ou sortie de la map
             if self.circuit.is_void(player.car.x, player.car.y):  
@@ -255,41 +253,8 @@ class GameModel:
                 return
 
         # Gestion de la collision des voitures  
-        car_dist = self.compute_distance(list_carpos)
-        if car_dist is not None and car_dist < self.colision_dist:
-            normal_vect = self.normal_vect(list_carpos, car_dist)
-            car_a = self.players[0].car
-            car_b = self.players[1].car
-            
-            # Si un des deux joueur est sous étoile
-            if car_a.is_invincible and not car_b.is_invincible:
-                car_b.big_hit()
-                if car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
-                    audio_controller.play_sound("star_hit")
-                    audio_controller.play_sound(f"{self.players[1].character_name}_damage")
-                    car_a.timer_collision_sound = 0.3  # Durée d'attente avant de rejouer le son
-                    car_b.timer_collision_sound = 0.3
-
-            elif car_b.is_invincible and not car_a.is_invincible:
-                car_a.big_hit()
-                if car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
-                    audio_controller.play_sound("star_hit")
-                    audio_controller.play_sound(f"{self.players[0].character_name}_damage")
-                    car_a.timer_collision_sound = 0.3  # Durée d'attente avant de rejouer le son
-                    car_b.timer_collision_sound = 0.3
-
-            # Deux voitures sous étoiles ou sans effet 
-            else:
-                car_a.car_colision(normal_vect, car_b.mass)
-                car_b.car_colision((-normal_vect[0], -normal_vect[1]), car_a.mass)
-                if car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
-                    # Si les deux voitures sont sous étoiles on mets
-                    if car_a.is_invincible and car_b.is_invincible:
-                        audio_controller.play_sound("star_hit")
-                    else:
-                        audio_controller.play_sound("car_collision")
-                    car_a.timer_collision_sound = 0.3  # Durée d'attente avant de rejouer le son
-                    car_b.timer_collision_sound = 0.3
+        for player_a, player_b in combinations(on_track, 2):  #chaque paire de voitures, de 2 à 4 joueurs
+            self.collide_cars(player_a, player_b, audio_controller)
 
         # Gestion des objets (réapparition + collisions + objets drop au sol)
         for item in self.items:
@@ -303,6 +268,46 @@ class GameModel:
 
         # Nettoyage de la liste d'items suivant le booléen to_remove
         self.items = [item for item in self.items if not item.to_remove]
+
+    def collide_cars(self, player_a: Player, player_b: Player, audio_controller) -> None:
+        """Collision entre les voitures de deux joueurs, si elles se touchent"""
+        car_a = player_a.car
+        car_b = player_b.car
+        list_carpos = [(car_a.x, car_a.y), (car_b.x, car_b.y)]
+        car_dist = self.compute_distance(list_carpos)
+        if car_dist is None or car_dist >= car_a.colision_radius + car_b.colision_radius:
+            return
+        normal_vect = self.normal_vect(list_carpos, car_dist)
+        
+        # Si un des deux joueur est sous étoile
+        if car_a.is_invincible and not car_b.is_invincible:
+            car_b.big_hit()
+            if car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
+                audio_controller.play_sound("star_hit")
+                audio_controller.play_sound(f"{player_b.character_name}_damage")
+                car_a.timer_collision_sound = 0.3  # Durée d'attente avant de rejouer le son
+                car_b.timer_collision_sound = 0.3
+
+        elif car_b.is_invincible and not car_a.is_invincible:
+            car_a.big_hit()
+            if car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
+                audio_controller.play_sound("star_hit")
+                audio_controller.play_sound(f"{player_a.character_name}_damage")
+                car_a.timer_collision_sound = 0.3  # Durée d'attente avant de rejouer le son
+                car_b.timer_collision_sound = 0.3
+
+        # Deux voitures sous étoiles ou sans effet 
+        else:
+            car_a.car_colision(normal_vect, car_b.mass)
+            car_b.car_colision((-normal_vect[0], -normal_vect[1]), car_a.mass)
+            if car_a.timer_collision_sound == 0 and car_b.timer_collision_sound == 0:
+                # Si les deux voitures sont sous étoiles on mets
+                if car_a.is_invincible and car_b.is_invincible:
+                    audio_controller.play_sound("star_hit")
+                else:
+                    audio_controller.play_sound("car_collision")
+                car_a.timer_collision_sound = 0.3  # Durée d'attente avant de rejouer le son
+                car_b.timer_collision_sound = 0.3
 
     def finish_race(self, winner: Player, audio_controller) -> None:
         """ Termine la course et affiche l'écran de fin avec le nom du vainqueur"""
@@ -340,8 +345,12 @@ class GameModel:
             self.items.append(drop_item)
 
     def get_target_for_blueshell(self, launcher_player) -> Optional["Player"]:
-        """ Retourne le joueur qui doit être ciblé par la carapace bleue (l'autre joueur car uniquement deux joueurs) """
+        """ Retourne le joueur qui doit être ciblé par la carapace bleue : l'adversaire le plus avancé dans la course """
+        target = None
         for player in self.players:
-            if player != launcher_player:
-                return player
-        return None
+            if player == launcher_player:
+                continue
+            # Le plus avancé a le plus de tours, puis le plus de points de passage franchis
+            if target is None or (player.laps, player.next_checkpoint) > (target.laps, target.next_checkpoint):
+                target = player
+        return target

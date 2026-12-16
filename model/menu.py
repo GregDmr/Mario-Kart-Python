@@ -3,7 +3,7 @@ import json
 import ipaddress
 import pygame
 from abc import ABC, abstractmethod
-from constants import GameState, PATH_TRACKS, CHARACTER_NAMES, SELECTABLE_CARS, CAR_SPRITE, CAR_ICONS_DIRECTORY, CAR_STATS
+from constants import GameState, PATH_TRACKS, CHARACTER_NAMES, SELECTABLE_CARS, CAR_SPRITE, CAR_ICONS_DIRECTORY, CAR_STATS, LAN_MAX_PLAYERS
 from tools.best_times import load_best_times
 
 
@@ -226,12 +226,14 @@ class CarMenu(Menu):
         """Passe au joueur donné et place le curseur sur son personnage actuel"""
         self.player = player  #Joueur (0 ou 1) qui choisit en ce moment
         self.title = f"Joueur {player + 1} : choix du personnage"
+        if self.game_model.lan_role == "client":  #son numéro de joueur n'est connu qu'une fois la partie rejointe
+            self.title = "Choix du personnage"
         self.selected = SELECTABLE_CARS.index(self.game_model.chosen_cars[player])
 
     def select(self):
         """Retient le personnage du joueur, puis passe au joueur suivant ou au chargement"""
         self.game_model.chosen_cars[self.player] = SELECTABLE_CARS[self.selected]
-        if self.game_model.lan_role == "client":  #en réseau, le joueur 2 choisit sur sa machine puis tape l'adresse de l'hôte
+        if self.game_model.lan_role == "client":  #en réseau, celui qui rejoint choisit sur sa machine puis tape l'adresse de l'hôte
             self.game_model.change_state(GameState.LAN_JOIN)
         elif self.player == 0 and not self.game_model.time_trial_mode and self.game_model.lan_role is None:
             self.set_player(1)  #en contre-la-montre et pour l'hôte réseau, seul le joueur 1 choisit ici
@@ -239,7 +241,7 @@ class CarMenu(Menu):
             self.game_model.change_state(GameState.LOADING)
 
     def back(self):
-        """Revient au choix du joueur 1, ou au choix du circuit (au menu réseau pour le joueur 2 en réseau)"""
+        """Revient au choix du joueur 1, ou au choix du circuit (au menu réseau pour un joueur qui rejoint une partie)"""
         if self.game_model.lan_role == "client":
             self.game_model.change_state(GameState.LAN)
         elif self.player == 1:
@@ -289,7 +291,7 @@ class ResultsMenu(Menu):
         super().__init__(game_model, ["Menu principal"])
 
     def select(self):
-        """Revient au menu principal ; l'hôte d'une partie en réseau enchaîne sur le choix du circuit, sans perdre le joueur 2"""
+        """Revient au menu principal ; l'hôte d'une partie en réseau enchaîne sur le choix du circuit, sans perdre les autres joueurs"""
         if self.game_model.lan_role == "host":
             self.game_model.change_state(GameState.TRACK_SELECT)
         else:
@@ -319,7 +321,7 @@ class LanMenu(Menu):
         if self.selected == 0:  #Option "Héberger" : cet ordinateur fait tourner la course, son joueur est le joueur 1
             self.game_model.lan_role = "host"
             self.game_model.change_state(GameState.LAN_HOST)
-        else:  #Option "Rejoindre" : cet ordinateur est le joueur 2
+        else:  #Option "Rejoindre" : l'hôte donnera à cet ordinateur son numéro de joueur (2, 3 ou 4)
             self.game_model.lan_role = "client"
             self.game_model.change_state(GameState.CAR_SELECT)
 
@@ -329,8 +331,40 @@ class LanMenu(Menu):
         self.game_model.change_state(GameState.MENU)
 
 
+class LanHostMenu(Menu):
+    """Salon de l'hôte en réseau local : son adresse, le nombre de joueurs connectés, et le lancement de la partie à 2, 3 ou 4"""
+
+    title = "Héberger une partie"
+
+    def __init__(self, game_model):
+        """Crée le salon, avec l'hôte pour seul joueur"""
+        super().__init__(game_model, ["Lancer la partie", "Annuler"])
+        self.address = ""  #adresse de cet ordinateur, que les autres joueurs doivent taper
+        self.set_players(1)
+
+    def set_players(self, count: int):
+        """Retient le nombre de joueurs connectés (hôte compris) et met à jour le message affiché"""
+        self.players = count
+        self.message = f"Adresse de cet ordinateur : {self.address}\n"
+        if count < 2:
+            self.message += f"En attente d'autres joueurs (2 à {LAN_MAX_PLAYERS} joueurs)..."
+        else:
+            self.message += f"Joueurs connectés : {count}/{LAN_MAX_PLAYERS}, Entrée pour lancer la partie"
+
+    def select(self):
+        """Lance la partie avec les joueurs connectés s'ils sont au moins deux (choix du circuit), ou annule"""
+        if self.selected == 1:  #Option "Annuler"
+            self.back()
+        elif self.players >= 2:  #Option "Lancer la partie" : le contrôleur ferme alors le salon
+            self.game_model.change_state(GameState.TRACK_SELECT)
+
+    def back(self):
+        """Revient au menu réseau ; le contrôleur ferme alors la partie"""
+        self.game_model.change_state(GameState.LAN)
+
+
 class LanWaitMenu(Menu):
-    """Attente en réseau local (l'hôte attend le joueur 2, ou le joueur 2 attend le départ), avec Annuler pour seule option"""
+    """Attente en réseau local (le joueur connecté attend le départ donné par l'hôte), avec Annuler pour seule option"""
 
     def __init__(self, game_model, title: str):
         """Crée l'écran d'attente avec son titre"""

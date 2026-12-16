@@ -36,7 +36,7 @@ HINTS = {  # Rappel des touches propre à chaque écran
     GameState.PAUSE: "↑ ↓ : choisir    Entrée : valider    Echap : reprendre",
     GameState.RESULTS: "Entrée : menu principal",
     GameState.LAN: "↑ ↓ : choisir    Entrée : valider    Echap : retour",
-    GameState.LAN_HOST: "Echap : annuler",
+    GameState.LAN_HOST: "↑ ↓ : choisir    Entrée : valider    Echap : annuler",
     GameState.LAN_JOIN: "Chiffres et . : adresse IP    Retour arrière : effacer    Entrée : rejoindre    Echap : retour",
     GameState.LAN_WAIT: "Echap : annuler",
 }
@@ -241,7 +241,7 @@ class GameView:
         if records is not None:  # Contre-la-montre : records du circuit sous l'encadré
             self._draw_track_records(records)
 
-        if menu.message:  # Réseau local : adresse à donner au joueur 2, attente ou erreur, une ligne par \n
+        if menu.message:  # Réseau local : adresse à donner aux autres joueurs, attente ou erreur, une ligne par \n
             for i, line in enumerate(menu.message.split("\n")):
                 text = self._text(line, TEXT_TITLE)
                 self.screen.blit(text, text.get_rect(center=(WINDOW_WIDTH // 2, WINDOW_HEIGHT - 170 + i * 40)))
@@ -530,7 +530,7 @@ class GameView:
         return 0
 
     def _draw_race_hud(self, model: GameModel) -> None:
-        """Tour en cours de chaque joueur, sous son slot d'objet"""
+        """Tour en cours de chaque joueur, à côté de son slot d'objet"""
         total = model.circuit.laps
         for player in model.players:
             lap = min(player.laps + 1, total)  # pas de "tour 5/4" à l'arrivée
@@ -540,8 +540,12 @@ class GameView:
                 text = self._text(f"{player.name}  Tour {lap}/{total}", TEXT_COLOR)
             if player.index == 0:
                 rect = text.get_rect(topleft=(20, 130))
-            else:
+            elif player.index == 1:
                 rect = text.get_rect(topright=(WINDOW_WIDTH - 20, 130))
+            elif player.index == 2:  # J3 et J4 en bas : le tour au-dessus du slot d'objet
+                rect = text.get_rect(bottomleft=(20, WINDOW_HEIGHT - 130))
+            else:
+                rect = text.get_rect(bottomright=(WINDOW_WIDTH - 20, WINDOW_HEIGHT - 130))
             self.screen.blit(text, rect)
 
     def _draw_time_trial_hud(self, model: GameModel) -> None:
@@ -563,10 +567,14 @@ class GameView:
             y += text.get_height() + 4
 
     def _draw_items_hud(self, players: list):
-        """Affiche le slot d'objet pour les 2 joueurs (J1 en haut à gauche, J2 en haut à droite)."""
+        """Affiche le slot d'objet de chaque joueur, un par coin (J1 en haut à gauche, J2 en haut à droite, J3 et J4 en bas)."""
+        right = WINDOW_WIDTH - ITEM_HUD_MARGIN - ITEM_HUD_SIZE
+        bottom = WINDOW_HEIGHT - ITEM_HUD_MARGIN - ITEM_HUD_SIZE
         hud_positions = [
             (ITEM_HUD_MARGIN, ITEM_HUD_MARGIN),  # J1 en haut à gauche
-            (WINDOW_WIDTH - ITEM_HUD_MARGIN - ITEM_HUD_SIZE, ITEM_HUD_MARGIN),  # J2 en haut à droite
+            (right, ITEM_HUD_MARGIN),  # J2 en haut à droite
+            (ITEM_HUD_MARGIN, bottom),  # J3 en bas à gauche
+            (right, bottom),  # J4 en bas à droite
         ]
         for index, player in enumerate(players):
             x, y = hud_positions[index]
