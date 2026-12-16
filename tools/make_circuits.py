@@ -4,7 +4,7 @@ Lancer depuis la racine du projet : python tools/make_circuits.py
 Chaque circuit de CIRCUITS est décrit par les coins de son tracé (segments horizontaux et verticaux,
 reliés par des virages arrondis). Les étapes sont séparées pour pouvoir en ajouter : ligne centrale
 (Centerline), grille de terrains (build_layout), texture (build_texture), description JSON (build_json).
-Un pont ou des jump pads s'ajouteront comme de nouvelles clés de la description, lues par ces étapes.
+Un pont (clé bridge) ajoute un niveau supérieur : grille et texture du tablier, zones d'accès dans le JSON.
 """
 import json
 import math
@@ -40,6 +40,11 @@ START_SIDE = 42  # écart latéral d'un kart par rapport au milieu de la route
 FINISH_AHEAD = 40  # px entre la première rangée et la ligne d'arrivée
 FINISH_DEPTH = 34
 MAX_PNG_SIZE = 5_000_000  # octets
+NO_DECK = 255  # valeur de la grille du haut là où il n'y a pas de tablier
+BRIDGE_SPAN = ROAD_WIDTH + 2 * WALL_CLEARANCE  # px de tablier au-dessus de la route inférieure
+BRIDGE_RAMP = 150  # longueur de la rampe, de chaque côté de la travée
+PARAPET = 12  # épaisseur des parapets du tablier
+ACCESS_DEPTH = 72  # profondeur des zones d'accès, aux deux bouts du tablier : plus que la plus longue voiture
 
 CIRCUITS = [
     {
@@ -78,6 +83,25 @@ CIRCUITS = [
         "item_boxes": [(0, 0.78), (6, 0.1), (10, 0.25), (12, 0.12), (14, 0.62), (16, 0.25)],
         "boost_pads": [(0, 0.3), (6, 0.75), (8, 0.7), (14, 0.2)],
         "oil_spills": [(4, 0.3, 35), (12, 0.72, -40), (15, 0.3, 30)],
+    },
+    {
+        "id": "ID_103",
+        "name": "Pont_Huit",
+        "scale": 2,
+        "laps": 3,
+        # Tracé en huit : la ligne droite de départ croise la ligne droite 3 (vers le bas) au milieu du monde
+        "corners": [(250, 816), (2630, 816), (2630, 170), (1440, 170), (1440, 1460), (250, 1460)],
+        "start": 0.1,
+        "kerbs": [0, 1, 2, 3, 4, 5],
+        "sand": [(2660, 150, 230, 200), (230, 1490, 230, 200), (760, 420, 300, 170), (2120, 1240, 300, 170)],
+        "walls": [[(420, 150), (1100, 150)], [(1790, 1482), (2460, 1482)], [(1130, 330), (1130, 560)],
+                  [(1750, 1080), (1750, 1310)]],
+        "bridge": (0, 3),  # (ligne droite qui porte le tablier, ligne droite qui passe dessous)
+        # (ligne droite, position[, niveau]) ; le premier est sur le pont, le cinquième dessous
+        "checkpoints": [(0, 0.4923, 1), (0, 0.8), (1, 0.4), (2, 0.5), (3, 0.3977, 0), (4, 0.5), (5, 0.4)],
+        "item_boxes": [(0, 0.4439, 1), (0, 0.9), (2, 0.25), (3, 0.5701)],  # avec un niveau : cubes posés sur le pont
+        "boost_pads": [(0, 0.2), (4, 0.2)],
+        "oil_spills": [(2, 0.75, -35), (4, 0.75, 30)],
     },
 ]
 
@@ -173,6 +197,67 @@ class Centerline:
         return np.array([[round(p[0]), round(p[1])] for p in points], dtype=np.int32).reshape(-1, 1, 2)
 
 
+class Bridge:
+    """Pont du circuit : tablier posé sur une ligne droite, au-dessus d'une autre ligne droite qu'elle croise"""
+
+    def __init__(self, line: Centerline, over: int, under: int):
+        """Centre le tablier de la ligne droite over sur son croisement avec la ligne droite under"""
+        upper, lower = line.straights[over], line.straights[under]
+        (x, y), (dx, dy) = upper["begin"], upper["direction"]
+        (lx, ly), (ldx, ldy) = lower["begin"], lower["direction"]
+        middle = (lx - x) * dx + (ly - y) * dy  # distance du début de la ligne droite au croisement
+        self.half = BRIDGE_SPAN // 2 + BRIDGE_RAMP  # demi-longueur du tablier
+        self.center = (x + dx * middle, y + dy * middle)
+        self.direction = (dx, dy)
+        crossing = (self.center[0] - lx) * ldx + (self.center[1] - ly) * ldy
+        if dx * ldx + dy * ldy != 0 or not HALF_ROAD + PARAPET <= crossing <= lower["length"] - HALF_ROAD - PARAPET:
+            raise ValueError(f"Les lignes droites {over} et {under} ne se croisent pas à angle droit")
+        if not self.half <= middle <= upper["length"] - self.half:
+            raise ValueError(f"Ligne droite {over} trop courte pour porter le tablier")
+        self.s = (upper["s"] + middle) % line.length  # abscisse du milieu du pont sur la ligne centrale
+
+    def along(self, xs, ys):
+        """Distance signée au milieu du pont, dans le sens de la course"""
+        return (xs - self.center[0]) * self.direction[0] + (ys - self.center[1]) * self.direction[1]
+
+    def lateral(self, xs, ys):
+        """Distance à l'axe du pont"""
+        return np.abs((xs - self.center[0]) * self.direction[1] - (ys - self.center[1]) * self.direction[0])
+
+    def ground_points(self, line: Centerline) -> list:
+        """Points de la ligne centrale qui ne sont pas sur le tablier, dans l'ordre, depuis la sortie du pont"""
+        count = len(line.points)
+        first = round((self.s + self.half) / STEP)
+        return [line.points[(first + k) % count] for k in range(count - round(2 * self.half / STEP) + 1)]
+
+    def rect(self, begin: int, end: int) -> dict:
+        """Rectangle du JSON couvrant la chaussée du tablier entre deux distances à son milieu (incluses)"""
+        (cx, cy), (dx, dy) = self.center, self.direction
+        xa, ya = cx + dx * begin - dy * HALF_ROAD, cy + dy * begin - dx * HALF_ROAD
+        xb, yb = cx + dx * end + dy * HALF_ROAD, cy + dy * end + dx * HALF_ROAD
+        return {"x": round(min(xa, xb)), "y": round(min(ya, yb)),
+                "width": round(abs(xb - xa)) + 1, "height": round(abs(yb - ya)) + 1}
+
+    def ramps(self) -> list:
+        """Zones d'accès du JSON : les premiers pixels du tablier, à chaque bout"""
+        depth = ACCESS_DEPTH - 1
+        return [self.rect(-self.half, -self.half + depth), self.rect(self.half - depth, self.half)]
+
+    def carve(self, types: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+        """Pose le pont sur la grille du bas (mur sous les rampes) et renvoie la grille du haut"""
+        along, lateral = np.abs(self.along(xs, ys)), self.lateral(xs, ys)
+        deck = (along <= self.half) & (lateral <= HALF_ROAD + PARAPET)
+        parapet = deck & (lateral > HALF_ROAD)
+        access = deck & (along > self.half - ACCESS_DEPTH)
+        # Sous la travée, la grille du bas garde la route inférieure ; ailleurs seules les zones d'accès s'ouvrent
+        types[deck & (along > BRIDGE_SPAN // 2)] = WALL
+        types[access & ~parapet] = ROAD
+        upper = np.full(types.shape, NO_DECK, dtype=np.uint8)
+        upper[deck] = ROAD
+        upper[parapet] = WALL
+        return upper
+
+
 def stroke(shape: tuple, polyline: np.ndarray, thickness: int) -> np.ndarray:
     """Masque booléen d'un trait de l'épaisseur donnée le long de la ligne brisée"""
     mask = np.zeros(shape, dtype=np.uint8)
@@ -180,7 +265,7 @@ def stroke(shape: tuple, polyline: np.ndarray, thickness: int) -> np.ndarray:
     return mask > 0
 
 
-def build_layout(circuit: dict, line: Centerline, width: int, height: int) -> dict:
+def build_layout(circuit: dict, line: Centerline, width: int, height: int, bridge: Bridge = None) -> dict:
     """Grille de terrains du circuit, avec les cartes utiles au dessin de la texture"""
     shape = (height, width)
     xs = np.arange(width, dtype=np.float32)[None, :]
@@ -188,7 +273,10 @@ def build_layout(circuit: dict, line: Centerline, width: int, height: int) -> di
 
     # Distance de chaque pixel à la ligne centrale : la route est tout ce qui est à moins d'une demi-largeur
     not_line = np.full(shape, 255, dtype=np.uint8)
-    cv2.polylines(not_line, [line.polyline()], True, 0, 1, cv2.LINE_8)
+    if bridge is None:
+        cv2.polylines(not_line, [line.polyline()], True, 0, 1, cv2.LINE_8)
+    else:  # la route du bas s'arrête aux deux bouts du tablier
+        cv2.polylines(not_line, [line.polyline(bridge.ground_points(line))], False, 0, 1, cv2.LINE_8)
     distance = cv2.distanceTransform(not_line, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
     road = distance <= HALF_ROAD
 
@@ -231,7 +319,11 @@ def build_layout(circuit: dict, line: Centerline, width: int, height: int) -> di
         types[kerb] = KERB
         around = np.arctan2(ys - cy, xs - cx) * (radius - HALF_ROAD)  # px parcourus le long du vibreur
         stripes[kerb] = (np.floor(around / 22) % 2).astype(np.uint8)[kerb]
-    return {"types": types, "distance": distance, "stripes": stripes}
+    maps = {"types": types, "distance": distance, "stripes": stripes}
+    if bridge is not None:
+        maps["upper"] = bridge.carve(types, xs, ys)
+        maps["upper_distance"] = bridge.lateral(xs, ys)
+    return maps
 
 
 def reach(maps: dict, point: tuple, side: int) -> int:
@@ -248,21 +340,25 @@ def reach(maps: dict, point: tuple, side: int) -> int:
     return HALF_ROAD + CHECKPOINT_REACH
 
 
-def zone(line: Centerline, maps: dict, s: float, depth: int) -> dict:
-    """Zone en travers de la route à l'abscisse s (point de passage ou ligne d'arrivée), au format du JSON"""
+def zone(line: Centerline, maps: dict, s: float, depth: int, level: int = None) -> dict:
+    """Zone en travers de la route à l'abscisse s (point de passage ou ligne d'arrivée), au format du JSON.
+    Avec un niveau, la zone ne compte qu'à ce niveau ; au niveau 1 elle s'arrête aux parapets du tablier"""
     point = line.at(s)
     x, y, dx, dy = point
+    if level == 1:
+        maps = {"types": maps["upper"], "distance": maps["upper_distance"]}
     right, left = reach(maps, point, 1), reach(maps, point, -1)
     # Coins de la zone : depth dans le sens de la course, de -left à +right en travers
     xa, ya = x + dy * left, y - dx * left
     xb, yb = x - dy * right + dx * depth, y + dx * right + dy * depth
-    return {"x": round(min(xa, xb)), "y": round(min(ya, yb)),
+    area = {"x": round(min(xa, xb)), "y": round(min(ya, yb)),
             "width": round(abs(xb - xa)), "height": round(abs(yb - ya)),
             "angle": heading_angle(dx, dy),
             "respawn_x": round(x + dx * depth / 2), "respawn_y": round(y + dy * depth / 2)}
+    return area if level is None else {**area, "level": level}
 
 
-def build_json(circuit: dict, line: Centerline, maps: dict) -> dict:
+def build_json(circuit: dict, line: Centerline, maps: dict, bridge: Bridge = None) -> dict:
     """Description du circuit au format des fichiers ID_xxx.json"""
     x, y, dx, dy = line.at(0)
     angle = heading_angle(dx, dy)
@@ -277,18 +373,21 @@ def build_json(circuit: dict, line: Centerline, maps: dict) -> dict:
     # Un point de passage au milieu de chaque ligne droite assez longue, dans l'ordre de la course
     finish_s = FINISH_AHEAD
     checkpoints = []
-    for index, straight in enumerate(line.straights):
+    for index, straight in enumerate([] if "checkpoints" in circuit else line.straights):
         begin, length = straight["s"], straight["length"]
         if index == 0:  # la ligne droite de départ : seulement la partie après la ligne d'arrivée
             begin, length = finish_s + 200, length - line.start_offset - finish_s - 200
         if length >= CHECKPOINT_MIN_STRAIGHT:
             checkpoints.append(zone(line, maps, begin + length / 2 - CHECKPOINT_DEPTH / 2, CHECKPOINT_DEPTH))
+    for index, fraction, *level in circuit.get("checkpoints", []):  # points de passage placés à la main
+        straight = line.straights[index]
+        checkpoints.append(zone(line, maps, straight["s"] + straight["length"] * fraction, CHECKPOINT_DEPTH, *level))
 
     boxes = []
-    for index, fraction in circuit.get("item_boxes", []):
+    for index, fraction, *level in circuit.get("item_boxes", []):
         for side in (-55, 0, 55):
             px, py, _, _ = line.on_straight(index, fraction, side)
-            boxes.append({"x": round(px), "y": round(py)})
+            boxes.append({"x": round(px), "y": round(py), **({"level": level[0]} if level else {})})
     pads = []
     for index, fraction in circuit.get("boost_pads", []):
         px, py, pdx, pdy = line.on_straight(index, fraction)
@@ -300,7 +399,7 @@ def build_json(circuit: dict, line: Centerline, maps: dict) -> dict:
         spills.append({"x": round(px), "y": round(py)})
 
     spacing = CENTERLINE_SPACING // STEP
-    return {
+    description = {
         "track_name": circuit["name"],
         "track_id": circuit["id"],
         "laps": circuit["laps"],
@@ -311,8 +410,11 @@ def build_json(circuit: dict, line: Centerline, maps: dict) -> dict:
         "item_boxes": boxes,
         "boost_pads": pads,
         "oil_spills": spills,
-        "centerline": [[round(p[0]), round(p[1])] for p in line.points[::spacing]],
     }
+    if bridge is not None:
+        description["ramps"] = bridge.ramps()
+    description["centerline"] = [[round(p[0]), round(p[1])] for p in line.points[::spacing]]
+    return description
 
 
 def cell_noise(rng, height: int, width: int, cell: int, levels: int) -> np.ndarray:
@@ -391,9 +493,49 @@ def build_texture(circuit: dict, line: Centerline, maps: dict, description: dict
     return texture
 
 
+def build_upper_texture(circuit: dict, bridge: Bridge, upper: np.ndarray) -> np.ndarray:
+    """Image du niveau supérieur (rouge, vert, bleu, transparence) : le tablier, et son ombre portée sur le bas"""
+    height, width = upper.shape
+    xs = np.arange(width, dtype=np.float32)[None, :]
+    ys = np.arange(height, dtype=np.float32)[:, None]
+    rng = np.random.default_rng(int(circuit["id"][3:]) + 1000)
+    along, lateral = bridge.along(xs, ys), bridge.lateral(xs, ys)
+    rise = np.clip((bridge.half - np.abs(along)) / BRIDGE_RAMP, 0, 1)  # hauteur : 0 aux bouts, 1 sur la travée
+    color = np.zeros((height, width, 3), dtype=np.uint8)
+
+    # Chaussée plus claire que la route du bas, mêmes marquages, rainures sur les rampes et joints de la travée
+    road = upper == ROAD
+    paint(color, road, [(84, 84, 94), (80, 80, 90), (88, 88, 98)], cell_noise(rng, height, width, 6, 3))
+    color[road & (lateral > HALF_ROAD - 10) & (lateral <= HALF_ROAD - 5)] = (226, 226, 226)
+    color[road & (lateral <= 2) & (along % 100 < 40)] = (232, 196, 64)
+    color[road & (np.abs(along) > BRIDGE_SPAN // 2) & (np.abs(along) % 18 < 2)] = (58, 58, 66)
+    color[road & (np.abs(np.abs(along) - BRIDGE_SPAN // 2) <= 2)] = (36, 36, 42)
+
+    # Parapets en béton clair, avec des poteaux et des arêtes sombres
+    parapet = upper == WALL
+    color[parapet] = (198, 198, 206)
+    color[parapet & (along % 30 < 6)] = (150, 150, 162)
+    color[parapet & ((lateral <= HALF_ROAD + 2) | (lateral > HALF_ROAD + PARAPET - 2))] = (70, 70, 80)
+
+    # Les rampes s'assombrissent vers le sol : c'est ce qui fait lire la pente
+    texture = np.zeros((height, width, 4), dtype=np.uint8)
+    texture[:, :, :3] = np.round(color * (0.62 + 0.38 * rise)[:, :, None])
+    deck = upper != NO_DECK
+    texture[deck, 3] = 255
+
+    # Ombre du tablier, plus large vers le bas ou la droite de l'image, et d'autant plus longue que le tablier est haut
+    side = (xs - bridge.center[0]) * abs(bridge.direction[1]) + (ys - bridge.center[1]) * abs(bridge.direction[0])
+    length = np.where(side > 0, 40, 12) * rise
+    strength = np.clip(1 - (lateral - HALF_ROAD - PARAPET) / np.maximum(length, 0.001), 0, 1)
+    shadow = ~deck & (np.abs(along) <= bridge.half)
+    texture[shadow, 3] = np.round(140 * strength[shadow])
+    return texture
+
+
 def write_png(path: str, rgb: np.ndarray) -> None:
-    """Enregistre une image (rouge, vert, bleu) en PNG, compression maximale"""
-    cv2.imwrite(path, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    """Enregistre en PNG une image (rouge, vert, bleu, et transparence s'il y a un quatrième canal)"""
+    order = cv2.COLOR_RGBA2BGRA if rgb.shape[2] == 4 else cv2.COLOR_RGB2BGR
+    cv2.imwrite(path, cv2.cvtColor(rgb, order), [cv2.IMWRITE_PNG_COMPRESSION, 9])
 
 
 def write_json(path: str, description: dict) -> None:
@@ -409,6 +551,72 @@ def write_json(path: str, description: dict) -> None:
         f.write("{\n" + ",\n".join(lines) + "\n}\n")
 
 
+def read_grid(path: str, width: int, height: int) -> np.ndarray:
+    """Relit une grille de terrains : NO_DECK pour un pixel transparent, ValueError hors de la palette"""
+    image = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+    if image.shape[:2] != (height, width):
+        raise ValueError(f"{path} fait {image.shape}, pas {width} x {height}")
+    packed = image[:, :, 2].astype(np.int32) << 16 | image[:, :, 1].astype(np.int32) << 8 | image[:, :, 0]
+    types = np.full(packed.shape, NO_DECK, dtype=np.uint8)
+    for terrain, (r, g, b) in enumerate(LAYOUT_COLORS):
+        types[packed == (r << 16 | g << 8 | b)] = terrain
+    if image.shape[2] == 4:  # grille du haut : opaque ou transparente, rien entre les deux
+        alpha = image[:, :, 3]
+        if ((alpha != 0) & (alpha != 255)).any():
+            raise ValueError(f"{path} : transparence partielle dans la grille")
+        opaque = alpha == 255
+        types[~opaque] = NO_DECK
+    else:
+        opaque = np.ones(types.shape, dtype=bool)
+    if (types[opaque] == NO_DECK).any():
+        raise ValueError(f"{path} contient des couleurs hors palette")
+    return types
+
+
+def in_rects(rects: list, xs, ys):
+    """Vrai pour les points (x, y) situés dans l'un des rectangles du JSON"""
+    inside = np.zeros(np.broadcast(xs, ys).shape, dtype=bool)
+    for rect in rects:
+        inside |= ((xs >= rect["x"]) & (xs < rect["x"] + rect["width"])
+                   & (ys >= rect["y"]) & (ys < rect["y"] + rect["height"]))
+    return inside
+
+
+def line_levels(line: Centerline, description: dict, upper: np.ndarray) -> np.ndarray:
+    """Niveau d'un kart qui suit la ligne centrale, en chaque point, avec les deux règles du moteur"""
+    levels = np.zeros(len(line.points), dtype=np.int32)
+    if upper is None:
+        return levels
+    level = 0
+    for index, (x, y, _, _) in enumerate(line.points):
+        deck = upper[round(y), round(x)] != NO_DECK
+        if level == 0 and deck and in_rects(description["ramps"], x, y):
+            level = 1  # règle 1 : centre dans une zone d'accès, là où il y a un tablier
+        elif level == 1 and not deck:
+            level = 0  # règle 2 : plus de tablier sous le kart
+        levels[index] = level
+    return levels
+
+
+def check_bridge(name: str, description: dict, types: np.ndarray, upper: np.ndarray) -> None:
+    """Vérifie les zones d'accès, les parapets et le mur sous les rampes (ValueError sinon)"""
+    height, width = types.shape
+    xs = np.arange(width)[None, :]
+    ys = np.arange(height)[:, None]
+    deck = upper != NO_DECK
+    access = in_rects(description["ramps"], xs, ys)
+    if (access & ~deck).any() or (types[access] != ROAD).any() or (upper[access] != ROAD).any():
+        raise ValueError(f"{name} : une zone d'accès n'est pas de la route aux deux niveaux")
+    # Parapets : le bord du tablier est en mur, sauf là où une zone d'accès l'ouvre
+    border = deck & ~(cv2.erode(deck.astype(np.uint8), np.ones((3, 3), dtype=np.uint8)) > 0)
+    if (border & ~access & (upper != WALL)).any():
+        raise ValueError(f"{name} : le tablier a un bord sans parapet hors des zones d'accès")
+    # Sous le tablier, la partie du bas reliée à une zone d'accès ne mène nulle part ailleurs
+    _, labels = cv2.connectedComponents((deck & (types != WALL)).astype(np.uint8), connectivity=8)
+    if (np.isin(labels, np.unique(labels[access])) & ~access).any():
+        raise ValueError(f"{name} : une zone d'accès est joignable par en dessous")
+
+
 def check_circuit(circuit: dict, line: Centerline) -> dict:
     """Relit les fichiers générés et vérifie qu'ils sont jouables (ValueError sinon). Renvoie quelques mesures"""
     name = circuit["name"]
@@ -418,40 +626,42 @@ def check_circuit(circuit: dict, line: Centerline) -> dict:
     width, height = WINDOW_WIDTH * description["scale"], WINDOW_HEIGHT * description["scale"]
 
     # Grille : bonne taille, et uniquement les couleurs de la palette
-    layout_path = os.path.join(PATH_TRACKS, f"{name}_layout.png")
-    layout = cv2.cvtColor(cv2.imread(layout_path, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
-    if layout.shape != (height, width, 3):
-        raise ValueError(f"{name} : la grille fait {layout.shape}, pas {width} x {height}")
-    packed = layout[:, :, 0].astype(np.int32) << 16 | layout[:, :, 1].astype(np.int32) << 8 | layout[:, :, 2]
-    codes = [r << 16 | g << 8 | b for r, g, b in LAYOUT_COLORS]
-    if not set(np.unique(packed).tolist()) <= set(codes):
-        raise ValueError(f"{name} : la grille contient des couleurs hors palette")
-    types = np.zeros(packed.shape, dtype=np.uint8)
-    for terrain, code in enumerate(codes):
-        types[packed == code] = terrain
+    types = read_grid(os.path.join(PATH_TRACKS, f"{name}_layout.png"), width, height)
+    upper = None
+    if "ramps" in description:
+        upper = read_grid(os.path.join(PATH_TRACKS, f"{name}_layout_haut.png"), width, height)
+        check_bridge(name, description, types, upper)
+    levels = line_levels(line, description, upper)  # niveau du kart en chaque point de la ligne centrale
+    if upper is not None:
+        covered = np.array([upper[round(y), round(x)] != NO_DECK for x, y, _, _ in line.points])
+        if not (levels == 1).any() or not (covered & (levels == 0)).any():
+            raise ValueError(f"{name} : la ligne centrale ne passe pas à la fois sur le tablier et dessous")
 
-    def terrain_at(x, y):
+    def terrain_at(x, y, level=0):
+        if level == 1 and upper[round(y), round(x)] != NO_DECK:
+            return int(upper[round(y), round(x)])
         return int(types[round(y), round(x)])
 
     # Ligne centrale sur la route (ou la glace), départs et points de réapparition sur la route
-    for x, y in description["centerline"]:
-        if terrain_at(x, y) not in (ROAD, ICE):
+    for (x, y), level in zip(description["centerline"], levels[::CENTERLINE_SPACING // STEP]):
+        if terrain_at(x, y, level) not in (ROAD, ICE):
             raise ValueError(f"{name} : la ligne centrale quitte la route en ({x}, {y})")
     for start in description["starting_positions"]:
         if terrain_at(start["x"], start["y"]) != ROAD:
             raise ValueError(f"{name} : départ {start['player_id']} hors de la route")
     zones = description["checkpoints"] + [description["finish_line"]]
     for area in zones:
-        if terrain_at(area["respawn_x"], area["respawn_y"]) != ROAD:
+        if terrain_at(area["respawn_x"], area["respawn_y"], area.get("level", 0)) != ROAD:
             raise ValueError(f"{name} : point de réapparition hors de la route dans {area}")
 
     # Aucun objet sur un point de réapparition : un kart qui revient ne doit pas tomber sur un boost ou de l'huile
     for key in ("item_boxes", "boost_pads", "oil_spills"):
         for item in description[key]:
-            if terrain_at(item["x"], item["y"]) not in (ROAD, ICE):
+            if terrain_at(item["x"], item["y"], item.get("level", 0)) not in (ROAD, ICE):
                 raise ValueError(f"{name} : objet de {key} hors de la route en ({item['x']}, {item['y']})")
             for area in zones:
-                if math.hypot(item["x"] - area["respawn_x"], item["y"] - area["respawn_y"]) < 90:
+                if (item.get("level", 0) == area.get("level", 0)
+                        and math.hypot(item["x"] - area["respawn_x"], item["y"] - area["respawn_y"]) < 90):
                     raise ValueError(f"{name} : objet de {key} sur le point de réapparition de {area}")
 
     # Chaque zone est traversée une seule fois par tour, dans le bon sens, et dans l'ordre de la course
@@ -461,6 +671,8 @@ def check_circuit(circuit: dict, line: Centerline) -> dict:
     for area in zones:
         inside = ((xs >= area["x"]) & (xs < area["x"] + area["width"])
                   & (ys >= area["y"]) & (ys < area["y"] + area["height"]))
+        if "level" in area:  # une zone avec niveau ne voit que les karts de ce niveau
+            inside &= levels == area["level"]
         indexes = np.flatnonzero(inside)
         if len(indexes) == 0 or indexes[-1] - indexes[0] != len(indexes) - 1:
             raise ValueError(f"{name} : la zone {area} n'est pas traversée exactement une fois")
@@ -480,37 +692,51 @@ def check_circuit(circuit: dict, line: Centerline) -> dict:
     gaps = np.hypot(coarse[:, None, 0] - coarse[None, :, 0], coarse[:, None, 1] - coarse[None, :, 1])
     along = np.abs(np.arange(len(coarse))[:, None] - np.arange(len(coarse))[None, :]) * 10 * STEP
     along = np.minimum(along, line.length - along)
-    closest = float(gaps[along > 2 * DEFAULT_RADIUS].min())
+    ground = levels[::10] == 0  # un tablier a le droit de passer au-dessus d'une autre route
+    closest = float(gaps[(along > 2 * DEFAULT_RADIUS) & ground[:, None] & ground[None, :]].min())
     if closest < ROAD_WIDTH + MIN_ROAD_GAP:
         raise ValueError(f"{name} : deux portions de route sont à {closest:.0f} px l'une de l'autre")
 
     sizes = {}
-    for suffix in ("", "_layout"):
+    for suffix in ("", "_layout") + (("_haut", "_layout_haut") if upper is not None else ()):
         path = os.path.join(PATH_TRACKS, f"{name}{suffix}.png")
         sizes[suffix] = os.path.getsize(path)
         if sizes[suffix] > MAX_PNG_SIZE:
             raise ValueError(f"{path} dépasse {MAX_PNG_SIZE} octets")
+    if upper is not None:  # la texture du haut couvre tout le tablier, sans trou
+        image = cv2.imread(os.path.join(PATH_TRACKS, f"{name}_haut.png"), cv2.IMREAD_UNCHANGED)
+        if image.shape != (height, width, 4) or (image[:, :, 3][upper != NO_DECK] != 255).any():
+            raise ValueError(f"{name} : la texture du haut ne couvre pas le tablier")
     return {"length": line.length, "checkpoints": len(description["checkpoints"]),
-            "closest": closest, "texture": sizes[""], "layout": sizes["_layout"]}
+            "closest": closest, "texture": sizes[""], "layout": sizes["_layout"],
+            "upper": sizes.get("_haut", 0) + sizes.get("_layout_haut", 0), "climbs": int((np.diff(levels) == 1).sum())}
 
 
 def make_circuit(circuit: dict) -> None:
-    """Génère les trois fichiers d'un circuit, puis les vérifie"""
+    """Génère les fichiers d'un circuit, puis les vérifie"""
     width, height = WINDOW_WIDTH * circuit["scale"], WINDOW_HEIGHT * circuit["scale"]
     line = Centerline(circuit["corners"], circuit.get("radii", {}), circuit["start"])
-    maps = build_layout(circuit, line, width, height)
-    description = build_json(circuit, line, maps)
+    bridge = Bridge(line, *circuit["bridge"]) if "bridge" in circuit else None
+    maps = build_layout(circuit, line, width, height, bridge)
+    description = build_json(circuit, line, maps, bridge)
     texture = build_texture(circuit, line, maps, description)
 
     name = circuit["name"]
     write_png(os.path.join(PATH_TRACKS, f"{name}_layout.png"), np.array(LAYOUT_COLORS, dtype=np.uint8)[maps["types"]])
     write_png(os.path.join(PATH_TRACKS, f"{name}.png"), texture)
     write_json(os.path.join(PATH_TRACKS, f"{circuit['id']}.json"), description)
+    if bridge is not None:
+        # Grille du haut : mêmes couleurs que celle du bas, transparente là où il n'y a pas de tablier
+        colors = np.array(LAYOUT_COLORS + [(0, 0, 0)] * (NO_DECK + 1 - len(LAYOUT_COLORS)), dtype=np.uint8)
+        opaque = np.where(maps["upper"] == NO_DECK, 0, 255).astype(np.uint8)
+        write_png(os.path.join(PATH_TRACKS, f"{name}_layout_haut.png"), np.dstack([colors[maps["upper"]], opaque]))
+        write_png(os.path.join(PATH_TRACKS, f"{name}_haut.png"), build_upper_texture(circuit, bridge, maps["upper"]))
 
     report = check_circuit(circuit, line)
     print(f"{circuit['id']} {name} : {width} x {height}, ligne centrale {report['length']} px, "
           f"{report['checkpoints']} points de passage, portions de route à {report['closest']:.0f} px au plus près, "
-          f"texture {report['texture'] // 1024} Ko, grille {report['layout'] // 1024} Ko")
+          f"texture {report['texture'] // 1024} Ko, grille {report['layout'] // 1024} Ko"
+          + (f", niveau du haut {report['upper'] // 1024} Ko, {report['climbs']} montée par tour" if bridge else ""))
 
 
 if __name__ == "__main__":
