@@ -1,4 +1,4 @@
-from constants import GameState, GRID_ROWS, GRID_COLS,WINDOW_HEIGHT,WINDOW_WIDTH, DEFAULT_KEYBINDS, CHARACTER_NAMES, COUNTDOWN_DURATION, GO_DURATION, TIME_TRIAL_LAPS, TIME_TRIAL_COUNTDOWN
+from constants import GameState, DEFAULT_KEYBINDS, CHARACTER_NAMES, COUNTDOWN_DURATION, GO_DURATION, TIME_TRIAL_LAPS, TIME_TRIAL_COUNTDOWN
 from model.car import Car
 from model.player import Player
 from model.circuit import Circuit
@@ -136,7 +136,7 @@ class GameModel:
 
         # Rendu de la texture visuelle pour l'affichage Pygame
         self.circuit_texture_render = load(self.circuit.texture_path).convert_alpha()
-        self.circuit_texture_render = scale(self.circuit_texture_render, (WINDOW_WIDTH, WINDOW_HEIGHT))
+        self.circuit_texture_render = scale(self.circuit_texture_render, (self.circuit.width, self.circuit.height))  # à la taille du monde
 
         # Récupération des cubes d'items chargés par le circuit
         self.items = self.track_items()

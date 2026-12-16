@@ -2,64 +2,57 @@
 
 La matrice est générée à chaque lancement du jeu, à partir de l'image choisie.
 """
-import os
+import numpy as np
 import pygame
-from constants import GRID_COLS, GRID_ROWS, TILE_SIZE
+from constants import TILE_SIZE
 
 references = [(48, 48, 48), (0, 255, 0), (127, 51, 0), (0,255,255), (255,0,0), (255,216,0), (128,0,255)]      #route, herbe, mur, glace, vibreur, sable, vide
 WALL_MAX_ERROR = 100 # erreur max (somme des carrés) pour qu'une tuile soit classée mur
+ROWS_PER_BLOCK = 256 # lignes de tuiles traitées à la fois, pour borner la mémoire sur les grands circuits
 
-def convert_track(chosen_track_path : str) -> list[list[int]]:
+def convert_track(chosen_track_path : str, cols : int, rows : int) -> np.ndarray:
     """Convertit une image de circuit en matrice d'ID de tuiles.
 
-    L'image est redimensionnée à la taille de la fenêtre (GRID_COLS * TILE_SIZE
-    par GRID_ROWS * TILE_SIZE). Pour chaque tuile, la couleur moyenne (r, g, b)
+    L'image est redimensionnée à la taille du monde (cols * TILE_SIZE par
+    rows * TILE_SIZE). Pour chaque tuile, la couleur moyenne (r, g, b)
     est comparée aux couleurs de référence par somme des erreurs au carré, et
     l'ID de la référence la plus proche est retenu.
 
     Args:
         chosen_track_path: chemin de l'image du circuit (PNG 24 ou 32 bits).
+        cols: nombre de colonnes de tuiles du monde.
+        rows: nombre de lignes de tuiles du monde.
 
     Returns:
-        Matrice de GRID_ROWS lignes et GRID_COLS colonnes, accessible par
+        Tableau numpy de rows lignes et cols colonnes, accessible par
         matrix[row][col]. IDs : 0 = route, 1 = herbe, 2 = mur, 3 = glace,
         4 = vibreur, 5 = sable, 6 = vide.
     """
     image = pygame.image.load(chosen_track_path) #doit etre 24 bits ou plus
-    resized = pygame.transform.smoothscale(image, (GRID_COLS * TILE_SIZE, GRID_ROWS * TILE_SIZE))
+    resized = pygame.transform.smoothscale(image, (cols * TILE_SIZE, rows * TILE_SIZE))
+    pixels = pygame.surfarray.array3d(resized).swapaxes(0, 1)  # surfarray range en [x][y] : on repasse en [ligne][colonne]
 
-    matrix = []
-    for row in range(GRID_ROWS):
-        matrix_row = []
-        for col in range(GRID_COLS):
-            total_r = 0
-            total_g = 0
-            total_b = 0
-            for y in range(row * TILE_SIZE, (row + 1) * TILE_SIZE):
-                for x in range(col * TILE_SIZE, (col + 1) * TILE_SIZE):
-                    r, g, b = resized.get_at((x, y))[:3]
-                    total_r += r
-                    total_g += g
-                    total_b += b
-            # moyenne r, g, b de la tuile
-            nb_pixels = TILE_SIZE * TILE_SIZE
-            average_color = [total_r // nb_pixels, total_g // nb_pixels, total_b // nb_pixels]
-            # référence la plus proche de la moyenne (erreur au carré)
-            best_match_id = 0
-            error_tot = 0
-            best_error = 999999999999
-            for i in range(len(references)) :
-                r,g,b = references[i]
-                error_red = (r-average_color[0])**2
-                error_green = (g-average_color[1])**2
-                error_blue = (b-average_color[2])**2
-                error_tot = error_blue + error_green + error_red
-                if i == 2 and error_tot > WALL_MAX_ERROR:
-                    continue # un mélange de couleurs (bord de vibreur, sable...) ne doit pas devenir un mur
-                if error_tot < best_error:
-                    best_match_id = i
-                    best_error = error_tot
-
-            matrix_row.append(best_match_id)
-        matrix.append(matrix_row)
+    matrix = np.zeros((rows, cols), dtype=np.uint8)
+    nb_pixels = TILE_SIZE * TILE_SIZE
+    for first_row in range(0, rows, ROWS_PER_BLOCK):
+        block = pixels[first_row * TILE_SIZE : (first_row + ROWS_PER_BLOCK) * TILE_SIZE].astype(np.int32)
+        block_rows = block.shape[0] // TILE_SIZE
+        # moyenne r, g, b de chaque tuile
+        if TILE_SIZE > 1:
+            block = block.reshape(block_rows, TILE_SIZE, cols, TILE_SIZE, 3).sum(axis=(1, 3)) // nb_pixels
+        average_color = [np.ascontiguousarray(block[:, :, channel]) for channel in range(3)]
+        # référence la plus proche de la moyenne (erreur au carré)
+        best_match_id = matrix[first_row : first_row + block_rows]
+        best_error = np.full((block_rows, cols), 999999999, dtype=np.int32)
+        for i in range(len(references)) :
+            r,g,b = references[i]
+            error_red = (average_color[0] - r)**2
+            error_green = (average_color[1] - g)**2
+            error_blue = (average_color[2] - b)**2
+            error_tot = error_blue + error_green + error_red
+            closer = error_tot < best_error
+            if i == 2:
+                closer &= error_tot <= WALL_MAX_ERROR # un mélange de couleurs (bord de vibreur, sable...) ne doit pas devenir un mur
+            np.copyto(best_match_id, i, where=closer)
+            np.copyto(best_error, error_tot, where=closer)
     return matrix

@@ -1,5 +1,5 @@
 from model.road_tile import RoadTile
-from constants import TILE_SIZE
+from constants import TILE_SIZE, WINDOW_WIDTH, WINDOW_HEIGHT
 import json
 import os
 from tools.track_converter import convert_track
@@ -30,28 +30,22 @@ class Circuit:
         self.finish_line = self.read_checkpoint(config["finish_line"])
         self.laps = config.get("laps", 10)
 
+        # Taille du monde en pixels : "scale" fois la fenêtre dans chaque direction (2 : quatre écrans, 3 : neuf écrans)
+        scale = config.get("scale", 1)
+        self.width = WINDOW_WIDTH * scale
+        self.height = WINDOW_HEIGHT * scale
+
         # Reconstitution du chemin d'accès à l'image PNG de la texture
         track_dir = os.path.dirname(json_path)
         self.texture_path = os.path.join(track_dir, f"{self.name}.png")
 
         # La grille est lue sur l'image layout (couleurs unies), pas sur la texture
         layout_path = os.path.join(track_dir, f"{self.name}_layout.png")
-        type_grid = convert_track(layout_path)
+        # Tableau numpy des types de terrain : les RoadTile sont créés à la demande, un objet par tuile ne tiendrait pas en mémoire sur un grand circuit
+        self.grid = convert_track(layout_path, self.width // TILE_SIZE, self.height // TILE_SIZE)
 
-        # Conversion en matrice 2D d'objets RoadTile
-        self.grid: list[list[RoadTile]] = [
-            [
-                RoadTile(
-                    col=col_idx, row=row_idx, road_type=type_grid[row_idx][col_idx]
-                )
-                for col_idx in range(len(type_grid[0]))
-            ]
-            for row_idx in range(len(type_grid))
-        ]
-
-        # Conversion de l'image PNG en grille 2D de RoadTile
-        self.rows = len(self.grid) if self.grid else 0
-        self.cols = len(self.grid[0]) if self.grid else 0
+        # Dimensions de la grille de tuiles
+        self.rows, self.cols = self.grid.shape
 
     def load_items(self, config):
         """Chargement des items indiqués pour chaque circuit dans le JSON"""
@@ -83,7 +77,7 @@ class Circuit:
 
         # On vérifie si la tuile est bien dans la matrice 2D
         if 0 <= row < self.rows and 0 <= col < self.cols:
-            return self.grid[row][col]
+            return RoadTile(col=col, row=row, road_type=int(self.grid[row][col]))
         return None
 
     def get_tile_at_pixel(self, px: float, py: float) -> RoadTile | None:
@@ -112,8 +106,8 @@ class Circuit:
 
     def pixel_width(self) -> int:
         """Calcule et retourne la largeur totale du circuit en pixels"""
-        return self.cols * TILE_SIZE
+        return self.width
 
     def pixel_height(self) -> int:
         """Calcule et retourne la hauteur totale du circuit en pixels"""
-        return self.rows * TILE_SIZE
+        return self.height
